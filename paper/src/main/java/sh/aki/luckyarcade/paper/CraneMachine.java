@@ -44,7 +44,12 @@ final class CraneMachine extends Machine {
     /** Blocks a tick: about half a block a second. */
     private static final float SPEED = 0.025f;
     /** The claw's new place is sent every STEP ticks and glides there in STEP ticks, so it moves at an even pace. */
-    private static final int STEP = 3;
+    private static final int STEP = 2;
+    /**
+     * A held right-click repeats every 4 ticks, so each press lets the claw move for 4 ticks: let go, and it stops
+     * where it was when the button came up, instead of running on until the presses are missed.
+     */
+    private static final int PER_PRESS = 4;
     private static final int PRIZES = 7;
     private static final float PRIZE = 0.38f;
     private static final float CLAW_LOW = FLOOR + 0.3f;
@@ -349,7 +354,7 @@ final class CraneMachine extends Machine {
                     stop(plugin, seconds);
                     break;
                 }
-                clawX = Math.min(MAX_X, clawX + SPEED);
+                if (now - held <= PER_PRESS) clawX = Math.min(MAX_X, clawX + SPEED);
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawX >= MAX_X) stop(plugin, seconds);
@@ -359,7 +364,7 @@ final class CraneMachine extends Machine {
                     drop(plugin);
                     break;
                 }
-                clawZ = Math.max(MIN_Z, clawZ - SPEED);
+                if (auto || now - held <= PER_PRESS) clawZ = Math.max(MIN_Z, clawZ - SPEED);
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawZ <= MIN_Z) drop(plugin);
