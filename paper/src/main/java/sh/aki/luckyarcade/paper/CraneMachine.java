@@ -80,6 +80,8 @@ final class CraneMachine extends Machine {
     /** What this go has won so far: prizes carried, or pushed or dropped, into the chute. */
     private final List<Prizes.CranePrize> won = new ArrayList<>();
     private boolean slippedThisGo;
+    /** The prize hanging from the claw right now, if any (it lets go of it when it slips). */
+    private Prize attached;
 
     private final List<Prize> prizes = new ArrayList<>();
     private BlockDisplay trolley, cable, head;
@@ -524,6 +526,7 @@ final class CraneMachine extends Machine {
         task = null;
         won.clear();
         slippedThisGo = false;
+        attached = null;
         int my = go;
         World w = board.getWorld();
         Settings.Crane s = plugin.settings().crane();
@@ -588,6 +591,7 @@ final class CraneMachine extends Machine {
         int across = Math.max(4, Math.round(dist / 0.035f));
         // Whether, and when, it slips: anywhere from just off the floor to over the chute.
         double when = -1;
+        attached = held;
         if (held != null) {
             glide(held.display, prizeAt(clawX, clawY - 0.45f, clawZ), up);
             double q = Grip.quality(Math.hypot(held.x - clawX, held.z - clawZ), GRAB);
@@ -599,7 +603,8 @@ final class CraneMachine extends Machine {
             int at = (int) Math.round(when * (up + across));
             Prize fell = held;
             later(plugin, () -> {
-                if (my != go || !spawned()) return;
+                if (my != go || !spawned() || attached != fell) return;
+                attached = null;
                 slippedThisGo = true;
                 // Where the claw is at that moment: still over the spot, or part way to the chute.
                 float t = at <= up ? 0 : (at - up) / (float) across;
@@ -609,8 +614,7 @@ final class CraneMachine extends Machine {
                 land(plugin, fell, x, z, y, 3);
             }, Math.max(1, at));
         }
-        Prize carried = when >= 0 ? null : held;
-        later(plugin, () -> carry(plugin, my, carried, across), up + 1);
+        later(plugin, () -> carry(plugin, my, across), up + 1);
     }
 
     /**
@@ -656,17 +660,20 @@ final class CraneMachine extends Machine {
     }
 
     /** Carries the claw to the chute, opens it there (what it still holds falls in), and ends the go. */
-    private void carry(LuckyArcadePlugin plugin, int my, Prize carried, int ticks) {
+    private void carry(LuckyArcadePlugin plugin, int my, int ticks) {
         if (my != go || !spawned()) return;
         clawX = CHUTE_X;
         clawZ = CHUTE_Z;
         moveClaw(ticks);
-        if (carried != null) glide(carried.display, prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
+        // What it holds goes with it, even one that will slip on the way: until then it hangs from the claw.
+        if (attached != null) glide(attached.display, prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
         later(plugin, () -> {
             if (my != go || !spawned()) return;
             open = true;
             moveClaw(4);
             // Still held (it did not slip on the way): it drops into the chute.
+            Prize carried = attached;
+            attached = null;
             if (carried != null && prizes.contains(carried)) land(plugin, carried, CHUTE_X, CHUTE_Z, clawY - 0.45f, 4);
             later(plugin, () -> {
                 if (my != go || !spawned()) return;
