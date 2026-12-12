@@ -27,6 +27,7 @@ FLOOR = 0.8
 CEILING = 2.05
 CHUTE_X, CHUTE_Z, CHUTE = -0.55, -0.27, 0.4
 BUTTON_1, BUTTON_2 = -0.2, 0.2
+BUTTON_Z = 0.31
 # The case: x from -HALF to HALF, z from BACK to FRONT.
 HALF, BACK, FRONT = 0.95, -1.75, 0.15
 GLASS_TOP = 2.25
@@ -231,17 +232,19 @@ def side_art(seed):
 
 
 def deck_art():
-    """The top of the control deck: the two buttons' rings and what they do."""
+    """The top of the control deck: a number in a ring beside each button, in the button's colour."""
     w, h = 1.24, DECK_FRONT - FRONT - 0.05
     img, d, (pw, ph), uv = picture(w, h, 256)
     d.rectangle([0, 0, pw, ph], fill=(40, 36, 48, 255))
     d.rectangle([0, 0, pw, 3], fill=(200, 200, 210, 255))
     sx = pw / w
-    f = font(22)
-    for bx, colour, label in ((BUTTON_1, CYAN, "1  >"), (BUTTON_2, ORANGE, "2  ^")):
-        cx = (bx + 0.62) * sx
+    f = font(18)
+    for bx, colour, label in ((BUTTON_1, CYAN, "1"), (BUTTON_2, ORANGE, "2")):
+        cx = (bx + 0.62 - 0.17) * sx  # left of the button
+        cy = ph * 0.55
+        d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], outline=colour + (255,), width=3)
         tw = d.textlength(label, font=f)
-        d.text((cx - tw / 2, ph * 0.04), label, font=f, fill=colour + (255,))
+        d.text((cx - tw / 2, cy - 11), label, font=f, fill=colour + (255,))
     return img, uv
 
 
@@ -337,11 +340,21 @@ def chute_wall():
     return img
 
 
-def button_top(colour):
-    s = 32
+def button_top(colour, arrow):
+    """A button's top: its colour, a highlight, and a white arrow ("right" or "back": back is the top of the
+    texture, which faces the back of the machine)."""
+    s = 64
     img = Image.new("RGBA", (s, s), colour + (255,))
     d = ImageDraw.Draw(img)
-    d.ellipse([5, 4, 18, 14], fill=tuple(min(255, c + 70) for c in colour) + (255,))
+    light = tuple(min(255, c + 60) for c in colour) + (255,)
+    d.ellipse([6, 6, 30, 22], fill=light)
+    white = (255, 255, 255, 255)
+    if arrow == "right":
+        d.rectangle([14, 28, 36, 36], fill=white)
+        d.polygon([(34, 18), (52, 32), (34, 46)], fill=white)
+    else:
+        d.rectangle([28, 28, 36, 50], fill=white)
+        d.polygon([(18, 30), (32, 12), (46, 30)], fill=white)
     return img
 
 
@@ -372,8 +385,6 @@ def cabinet():
     roof_side = t("roof_side", tex("crane_roof_side", img))
     ceiling = t("ceiling", tex("crane_ceiling", ceiling_art()))
     chute = t("chute", tex("crane_chute", chute_wall(), clear=True))
-    blue = t("blue", tex("crane_button_1", button_top(CYAN)))
-    orange = t("orange", tex("crane_button_2", button_top(ORANGE)))
 
     # Lower cabinet, with a dark kick plate.
     m.box(-HALF, 0.05, BACK, HALF, FLOOR, FRONT + 0.05, body,
@@ -385,10 +396,11 @@ def cabinet():
     # The control deck sticking out in front, its two dome buttons on top.
     m.box(-0.62, FLOOR - 0.16, FRONT + 0.05, 0.62, FLOOR - 0.02, DECK_FRONT, dark, faces={"up": (deck, deck_uv)})
     m.box(-0.63, FLOOR - 0.18, DECK_FRONT - 0.01, 0.63, FLOOR - 0.01, DECK_FRONT + 0.01, steel)
-    for bx, top in ((BUTTON_1, blue), (BUTTON_2, orange)):
-        m.box(bx - 0.085, FLOOR - 0.02, 0.27, bx + 0.085, FLOOR + 0.0, 0.37, steel)
-        m.box(bx - 0.065, FLOOR, 0.285, bx + 0.065, FLOOR + 0.04, 0.355, top)
-        m.box(bx - 0.045, FLOOR + 0.04, 0.3, bx + 0.045, FLOOR + 0.055, 0.34, top)
+    # The chrome rings the buttons sit in (the buttons are their own models, so they can be pressed in and lit).
+    for bx in (BUTTON_1, BUTTON_2):
+        for r in (0, 45):
+            m.box(bx - 0.08, FLOOR - 0.02, BUTTON_Z - 0.08, bx + 0.08, FLOOR + 0.005, BUTTON_Z + 0.08, steel,
+                  rot=("y", r, (bx, FLOOR, BUTTON_Z)) if r else None)
     # The case: floor, back wall, the glass, four posts.
     m.box(-HALF + 0.02, FLOOR, BACK + 0.02, HALF - 0.02, FLOOR + 0.01, FRONT - 0.02, floor,
           faces={"up": (floor, floor_uv)}, skip=("down",))
@@ -469,6 +481,17 @@ def arm():
     m.save("crane_arm")
 
 
+def button(n, colour, arrow):
+    """A round arcade button (an octagon of two boxes) with a dome, its base on the centre (8, 8, 8)."""
+    m = Model(16)
+    top = m.t("top", tex("crane_button_%d" % n, button_top(colour, arrow)))
+    side = m.t("side", tex("crane_button_%d_side" % n, gloss(colour, 16, 8)))
+    for r in (0, 45):  # the second a hair lower, so the two tops don't flicker
+        m.box(-0.065, 0, -0.065, 0.065, 0.04 if r == 0 else 0.039, 0.065, side, rot=("y", r, (0, 0, 0)) if r else None)
+    m.box(-0.052, 0.04, -0.052, 0.052, 0.058, 0.052, side, faces={"up": top})
+    m.save("crane_button_%d" % n)
+
+
 def mark():
     """The mark on the floor under the claw: a red ring with a cross, the rest see-through (no half-clear pixels)."""
     s = 64
@@ -493,4 +516,6 @@ if __name__ == "__main__":
     head()
     arm()
     mark()
+    button(1, CYAN, "right")
+    button(2, ORANGE, "back")
     print("crane models written")

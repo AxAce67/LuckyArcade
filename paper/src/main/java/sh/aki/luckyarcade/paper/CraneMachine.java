@@ -100,6 +100,13 @@ final class CraneMachine extends Machine {
     /** The last press of the button being held, in ticks; and whether the claw goes back on its own (time ran out). */
     private int held;
     private boolean auto;
+    /** When the hold going on began; whether the claw has moved in this step; whether a tap was already explained. */
+    private int holdStart;
+    private boolean moved, tapTold;
+    /** The buttons' tops: models from the pack, and plain blocks; they light up and go in when pressed. */
+    private ItemDisplay cap1, cap2;
+    private BlockDisplay plainButton1, plainButton2;
+    private static final float BUTTON_Z = 0.31f;
     /** Ticks without a press before a button counts as let go: a held right-click repeats every 4. */
     private static final int HOLD_GAP = 6;
     /** A mark on the floor right under the claw, so the player sees where it will come down. */
@@ -177,8 +184,10 @@ final class CraneMachine extends Machine {
         moveClaw(0);
         // The two buttons on a panel, with what they do printed over them.
         plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, FLOOR - 0.12f, 0.2f), new Vector3f(0.7f, 0.26f, 0.04f));
-        plain(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(BUTTON_1, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
-        plain(plugin, at, Material.ORANGE_CONCRETE, new Vector3f(BUTTON_2, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
+        plainButton1 = plain(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(BUTTON_1, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
+        plainButton2 = plain(plugin, at, Material.ORANGE_CONCRETE, new Vector3f(BUTTON_2, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
+        cap1 = model(plugin, at, "crane_button_1", new Vector3f(BUTTON_1, FLOOR, BUTTON_Z), 1, new Quaternionf());
+        cap2 = model(plugin, at, "crane_button_2", new Vector3f(BUTTON_2, FLOOR, BUTTON_Z), 1, new Quaternionf());
         label(plugin, w, BUTTON_1, "<aqua><b>1 →");
         label(plugin, w, BUTTON_2, "<gold><b>2 ↑");
         // In front of the glass, out of the barrier the case stands in, so clicks reach them.
@@ -205,7 +214,37 @@ final class CraneMachine extends Machine {
         plugin.looks().plainOnly(t);
     }
 
+    /**
+     * Lights the button to press now (blinking while it waits), dims the other, and shows a held button pressed in.
+     */
+    private void showButtons() {
+        int now = Bukkit.getCurrentTick();
+        int active = switch (state) {
+            case IDLE, RIGHT -> 1;
+            case WAIT -> 2;
+            case BACK -> auto ? 0 : 2;
+            default -> 0;
+        };
+        boolean down = (state == State.RIGHT || state == State.BACK) && !auto && now - held <= HOLD_GAP && held > holdStart;
+        for (int n = 1; n <= 2; n++) {
+            boolean on = active == n;
+            int light = !on ? 5 : down || state == State.IDLE || (now / 8) % 2 == 0 ? 15 : 9;
+            boolean in = on && down;
+            ItemDisplay cap = n == 1 ? cap1 : cap2;
+            BlockDisplay flat = n == 1 ? plainButton1 : plainButton2;
+            float x = n == 1 ? BUTTON_1 : BUTTON_2;
+            for (Display d : new Display[] {cap, flat}) {
+                if (d == null || !d.isValid()) continue;
+                Display.Brightness b = d.getBrightness();
+                if (b == null || b.getBlockLight() != light) d.setBrightness(new Display.Brightness(light, light));
+            }
+            glide(cap, modelAt(new Vector3f(x, FLOOR - (in ? 0.025f : 0), BUTTON_Z), 1, new Quaternionf()), 1);
+            glide(flat, box(new Vector3f(x, FLOOR - 0.15f, in ? 0.215f : 0.23f), new Vector3f(0.18f, 0.18f, 0.05f), null, 0), 1);
+        }
+    }
+
     private void showIdle(LuckyArcadePlugin plugin) {
+        showButtons();
         if (spawned()) board.text(MiniText.of(sign(plugin, "sign.crane.idle", "price", plugin.format(plugin.settings().crane().price()))));
     }
 
@@ -314,17 +353,43 @@ final class CraneMachine extends Machine {
             return;
         }
         int now = Bukkit.getCurrentTick();
-        if (part == button1 && state == State.RIGHT) {
-            held = now;
+        if (part == button1 && state == State.RIGHT || part == button2 && state == State.BACK && !auto) {
+            hold(now);
         } else if (part == button2 && state == State.WAIT) {
             state = State.BACK;
             auto = false;
-            held = now;
+            moved = false;
+            holdStart = held = now;
             World w = p.getWorld();
             w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.8f, 1.4f);
-        } else if (part == button2 && state == State.BACK) {
-            held = now;
         }
+        showButtons();
+    }
+
+    /** Another press of the button in use: the start of a new hold, or the same one going on. */
+    private void hold(int now) {
+        if (now - held > HOLD_GAP) {
+            holdStart = now;
+            tapTold = false;
+        }
+        held = now;
+    }
+
+    /**
+     * Whether the claw moves this tick: from the second press of a hold on (a single tap does nothing), and only
+     * until the next press is due.
+     */
+    private boolean moving(int now) {
+        return held > holdStart && now - held <= PER_PRESS;
+    }
+
+    /** A tap with no hold: it's not over, say to keep the button held down. */
+    private void tapped(LuckyArcadePlugin plugin, Player p) {
+        if (tapTold || p == null) return;
+        tapTold = true;
+        p.showTitle(net.kyori.adventure.title.Title.title(plugin.lang().get(p, "crane.hold.title"), plugin.lang().get(p, "crane.hold.sub"),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(100), java.time.Duration.ofMillis(1400), java.time.Duration.ofMillis(300))));
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.6f);
     }
 
     private void start(LuckyArcadePlugin plugin, Player p) {
@@ -341,10 +406,12 @@ final class CraneMachine extends Machine {
         player = p.getUniqueId();
         playerName = p.getName();
         state = State.RIGHT;
-        held = Bukkit.getCurrentTick();
+        holdStart = held = Bukkit.getCurrentTick();
         auto = false;
+        moved = false;
+        tapTold = false;
         go++;
-        endTick = Integer.MAX_VALUE;
+        endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
         World w = p.getWorld();
         plugin.lang().send(p, "crane.start");
         w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.8f, 1.2f);
@@ -356,6 +423,7 @@ final class CraneMachine extends Machine {
     /** Button 1 let go (or the claw at the right end): wait for button 2. */
     private void stop(LuckyArcadePlugin plugin, int seconds) {
         state = State.WAIT;
+        moved = false;
         moveClaw(STEP);
         endTick = Bukkit.getCurrentTick() + seconds * 20;
         World w = board.getWorld();
@@ -375,22 +443,35 @@ final class CraneMachine extends Machine {
         int seconds = plugin.settings().crane().seconds();
         switch (state) {
             case RIGHT -> {
-                // Let go: it stops where it is.
                 if (now - held > HOLD_GAP) {
-                    stop(plugin, seconds);
-                    break;
+                    // Let go after moving: it stops where it is. A tap, or nothing for too long: see below.
+                    if (moved || now >= endTick) {
+                        stop(plugin, seconds);
+                        break;
+                    }
+                    if (held > 0 && now - held == HOLD_GAP + 1) tapped(plugin, p);
                 }
-                if (now - held <= PER_PRESS) clawX = Math.min(MAX_X, clawX + SPEED);
+                if (moving(now)) {
+                    clawX = Math.min(MAX_X, clawX + SPEED);
+                    moved = true;
+                }
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawX >= MAX_X) stop(plugin, seconds);
             }
             case BACK -> {
                 if (!auto && now - held > HOLD_GAP) {
-                    drop(plugin);
-                    break;
+                    if (moved) {
+                        drop(plugin);
+                        break;
+                    }
+                    if (now >= endTick) auto = true;
+                    else if (now - held == HOLD_GAP + 1) tapped(plugin, p);
                 }
-                if (auto || now - held <= PER_PRESS) clawZ = Math.max(MIN_Z, clawZ - SPEED);
+                if (auto || moving(now)) {
+                    clawZ = Math.max(MIN_Z, clawZ - SPEED);
+                    moved = true;
+                }
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawZ <= MIN_Z) drop(plugin);
@@ -404,6 +485,7 @@ final class CraneMachine extends Machine {
             }
             default -> {}
         }
+        showButtons();
         if (now % 5 == 0 && spawned()) {
             String key = state == State.WAIT ? "sign.crane.wait" : "sign.crane.playing";
             board.text(MiniText.of(sign(plugin, key, "seconds", Math.max(0, (endTick - now + 19) / 20))));
@@ -421,6 +503,7 @@ final class CraneMachine extends Machine {
     private void drop(LuckyArcadePlugin plugin) {
         if (state == State.IDLE || state == State.DROPPING) return;
         state = State.DROPPING;
+        showButtons();
         if (task != null) task.cancel();
         task = null;
         won.clear();
@@ -637,6 +720,8 @@ final class CraneMachine extends Machine {
     protected void cleared() {
         prizes.clear();
         board = null;
+        cap1 = cap2 = null;
+        plainButton1 = plainButton2 = null;
         trolley = cable = head = shadow = null;
         bridge = packTrolley = packHead = mark = null;
         java.util.Arrays.fill(arms, null);
