@@ -93,11 +93,6 @@ a.setControlState('right', true);
 await wait(500);
 a.setControlState('right', false);
 await wait(300);
-// A single tap does not end the step: the claw waits for a real hold.
-a.lines = [];
-a.activateEntity(two);
-await wait(1500);
-check(!a.lines.some(l => /You won a prize|Missed|So close/.test(l)), 'a tap on button 2 does not drop the claw');
 await hold(two, 800);
 line = await waitLine(a, /You won a prize|Missed|So close/, 12000);
 check(!!line, `crane result after button 2: ${line}`);

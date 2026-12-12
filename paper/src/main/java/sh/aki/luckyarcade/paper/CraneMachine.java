@@ -100,15 +100,20 @@ final class CraneMachine extends Machine {
     /** The last press of the button being held, in ticks; and whether the claw goes back on its own (time ran out). */
     private int held;
     private boolean auto;
-    /** When the hold going on began; whether the claw has moved in this step; whether a tap was already explained. */
+    /** When the hold going on began; whether the claw has moved in this step; (taps are told about once each). */
     private int holdStart;
-    private boolean moved, tapTold;
+    private boolean moved;
     /** The buttons' tops: models from the pack, and plain blocks; they light up and go in when pressed. */
     private ItemDisplay cap1, cap2;
     private BlockDisplay plainButton1, plainButton2;
     private static final float BUTTON_Z = 0.31f;
     /** Ticks without a press before a button counts as let go: a held right-click repeats every 4. */
     private static final int HOLD_GAP = 6;
+    /**
+     * Before the claw has moved, how long to wait for a second press before calling the first a tap: longer than
+     * HOLD_GAP, so a slow network never makes a hold look like a tap.
+     */
+    private static final int TAP_WAIT = 12;
     /** A mark on the floor right under the claw, so the player sees where it will come down. */
     private BlockDisplay shadow;
     private ItemDisplay mark;
@@ -368,9 +373,8 @@ final class CraneMachine extends Machine {
 
     /** Another press of the button in use: the start of a new hold, or the same one going on. */
     private void hold(int now) {
-        if (now - held > HOLD_GAP) {
+        if (now - held > (moved ? HOLD_GAP : TAP_WAIT)) {
             holdStart = now;
-            tapTold = false;
         }
         held = now;
     }
@@ -383,10 +387,9 @@ final class CraneMachine extends Machine {
         return held > holdStart && now - held <= PER_PRESS;
     }
 
-    /** A tap with no hold: it's not over, say to keep the button held down. */
+    /** A tap on button 1 with no hold: it's not over, say to keep the button held down. */
     private void tapped(LuckyArcadePlugin plugin, Player p) {
-        if (tapTold || p == null) return;
-        tapTold = true;
+        if (p == null) return;
         p.showTitle(net.kyori.adventure.title.Title.title(plugin.lang().get(p, "crane.hold.title"), plugin.lang().get(p, "crane.hold.sub"),
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(100), java.time.Duration.ofMillis(1400), java.time.Duration.ofMillis(300))));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.6f);
@@ -409,7 +412,6 @@ final class CraneMachine extends Machine {
         holdStart = held = Bukkit.getCurrentTick();
         auto = false;
         moved = false;
-        tapTold = false;
         go++;
         endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
         World w = p.getWorld();
@@ -449,7 +451,7 @@ final class CraneMachine extends Machine {
                         stop(plugin, seconds);
                         break;
                     }
-                    if (held > 0 && now - held == HOLD_GAP + 1) tapped(plugin, p);
+                    if (now - held == TAP_WAIT + 1) tapped(plugin, p);
                 }
                 if (moving(now)) {
                     clawX = Math.min(MAX_X, clawX + SPEED);
@@ -460,13 +462,10 @@ final class CraneMachine extends Machine {
                 if (clawX >= MAX_X) stop(plugin, seconds);
             }
             case BACK -> {
-                if (!auto && now - held > HOLD_GAP) {
-                    if (moved) {
-                        drop(plugin);
-                        break;
-                    }
-                    if (now >= endTick) auto = true;
-                    else if (now - held == HOLD_GAP + 1) tapped(plugin, p);
+                // Let go after moving it back, or a single tap (no second press in time): it comes down where it is.
+                if (!auto && (moved ? now - held > HOLD_GAP : now - held > TAP_WAIT)) {
+                    drop(plugin);
+                    break;
                 }
                 if (auto || moving(now)) {
                     clawZ = Math.max(MIN_Z, clawZ - SPEED);
