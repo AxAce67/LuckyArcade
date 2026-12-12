@@ -26,7 +26,7 @@ import org.joml.Vector3f;
 import sh.aki.luckyarcade.core.Grip;
 
 /**
- * A crane game: a glass case of prizes with a claw over them. Pay at the button and you sit in front of it; move the
+ * A crane game: a glass case of prizes with a claw over them. Pay at the button and you stand in front of it; move the
  * claw with W, A, S and D, and press jump to bring it down (it comes down by itself when the time is up). It closes,
  * lifts, and carries what it caught to the chute in the front corner. The nearer a prize is to the middle of the claw,
  * the likelier it holds; it may still slip on the way up.
@@ -51,7 +51,6 @@ final class CraneMachine extends Machine {
     private BlockDisplay trolley, cable, head;
     private final BlockDisplay[] prongs = new BlockDisplay[4];
     private TextDisplay board;
-    private Entity seat;
     private State state = State.IDLE;
     private UUID player;
     private String playerName;
@@ -218,18 +217,13 @@ final class CraneMachine extends Machine {
         go++;
         endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
         World w = p.getWorld();
-        // Sit in front of the case, looking in.
-        Location sit = at(w, 0, 0, 0.85f);
+        // Stand in front of the case, looking down into it; the keys now steer the claw, not the player.
+        Location stand = at(w, 0, 0, 0.85f);
         Vector3f in = new Vector3f(0, 0, -1).rotate(turn());
-        sit.setYaw((float) Math.toDegrees(Math.atan2(-in.x, in.z)));
-        sit.setPitch(25);
-        p.teleport(sit);
-        seat = w.spawn(sit, org.bukkit.entity.ItemDisplay.class, s -> {
-            plugin.tag(s, id);
-            s.setPersistent(false);
-        });
-        parts.add(seat);
-        seat.addPassenger(p);
+        stand.setYaw((float) Math.toDegrees(Math.atan2(-in.x, in.z)));
+        stand.setPitch(30);
+        p.teleport(stand);
+        Hold.start(p);
         plugin.lang().send(p, "crane.start", Lang.tag("seconds", plugin.settings().crane().seconds()));
         w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.2f);
         if (task != null) task.cancel();
@@ -240,13 +234,13 @@ final class CraneMachine extends Machine {
     void input(LuckyArcadePlugin plugin, Player p, Input in) {
         if (state != State.MOVING || !p.getUniqueId().equals(player)) return;
         input = in;
-        if (in.isJump()) drop(plugin);
-    }
-
-    /** The player got off the seat (sneak): the claw comes down now. */
-    void leftSeat(LuckyArcadePlugin plugin, Player p) {
-        if (!p.getUniqueId().equals(player)) return;
-        if (state == State.MOVING) drop(plugin);
+        if (in.isJump()) {
+            drop(plugin);
+        } else if (in.isSneak()) {
+            // Sneak: walk away. The claw comes down now and what it wins is still theirs.
+            Hold.stop(p);
+            drop(plugin);
+        }
     }
 
     private void tick(LuckyArcadePlugin plugin) {
@@ -358,18 +352,14 @@ final class CraneMachine extends Machine {
         }, ticks + 2);
     }
 
-    /** The go is over: the prize if any, the player off the seat. */
+    /** The go is over: the prize if any, and the player free to walk again. */
     private void settle(LuckyArcadePlugin plugin, Prizes.CranePrize won, boolean slipped) {
         UUID who = player;
         state = State.IDLE;
         player = null;
-        if (seat != null) {
-            seat.eject();
-            seat.remove();
-            parts.remove(seat);
-            seat = null;
-        }
         if (who != null) {
+            Player held = Bukkit.getPlayer(who);
+            if (held != null) Hold.stop(held);
             var off = Bukkit.getOfflinePlayer(who);
             plugin.book().score(off, GAME, won != null ? 1 : 0);
             Player p = off.getPlayer();
@@ -399,7 +389,7 @@ final class CraneMachine extends Machine {
         return item.getAmount() > 1 ? n.append(Component.text(" ×" + item.getAmount())) : n;
     }
 
-    /** A go cut short (the machine going away, the server stopping): nothing won, the player off the seat. */
+    /** A go cut short (the machine going away, the server stopping): nothing won, the player free again. */
     @Override
     void finish(LuckyArcadePlugin plugin) {
         if (task != null) task.cancel();
@@ -411,7 +401,9 @@ final class CraneMachine extends Machine {
 
     @Override
     void quit(LuckyArcadePlugin plugin, Player p) {
-        if (p.getUniqueId().equals(player) && state == State.MOVING) drop(plugin);
+        if (!p.getUniqueId().equals(player)) return;
+        Hold.stop(p);
+        if (state == State.MOVING) drop(plugin);
     }
 
     @Override
@@ -419,15 +411,10 @@ final class CraneMachine extends Machine {
         return state != State.IDLE && p.getUniqueId().equals(player);
     }
 
-    boolean isSeat(Entity e) {
-        return e != null && e.equals(seat);
-    }
-
     @Override
     protected void cleared() {
         prizes.clear();
         board = null;
-        seat = null;
         trolley = cable = head = null;
     }
 }

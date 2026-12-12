@@ -5,7 +5,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerInputEvent;
@@ -25,12 +24,6 @@ final class Controls implements Listener {
     @EventHandler
     public void onInput(PlayerInputEvent e) {
         if (plugin.machines().playedBy(e.getPlayer()) instanceof CraneMachine crane) crane.input(plugin, e.getPlayer(), e.getInput());
-    }
-
-    @EventHandler
-    public void onDismount(EntityDismountEvent e) {
-        if (!(e.getEntity() instanceof Player p)) return;
-        if (plugin.machines().playedBy(p) instanceof CraneMachine crane && crane.isSeat(e.getDismounted())) crane.leftSeat(plugin, p);
     }
 
     @EventHandler

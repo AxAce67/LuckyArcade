@@ -77,8 +77,7 @@ a.lines = [];
 a.activateEntity(boxes[0]);
 check(!!await waitLine(a, /Crane game!/, 3000), 'crane started');
 await wait(500);
-check(!!a.vehicle, 'sitting at the crane');
-// Riding, mineflayer sends no keys by itself: send them as the game does.
+// The player stands still and the keys steer the claw: send them as the game does.
 const keys = k => a._client.write('player_input', { inputs: { forward: false, backward: false, left: false, right: false, jump: false, shift: false, sprint: false, ...k } });
 keys({ left: true });
 await wait(1200);
@@ -92,10 +91,13 @@ keys({});
 line = await waitLine(a, /You won a prize|Missed|So close/, 12000);
 check(!!line, `crane result after jump: ${line}`);
 await wait(1000);
-// Asked on the server: mineflayer may not notice the seat going away.
-a.lines = [];
-say('execute as Arcader on vehicle run say still-riding');
-check(!await waitLine(a, /still-riding/, 1500), 'off the seat after');
+// Free to walk again.
+const from = a.entity.position.clone();
+a.setControlState('back', true);
+await wait(800);
+a.setControlState('back', false);
+await wait(300);
+check(a.entity.position.distanceTo(from) > 0.5, `walks again after (${a.entity.position.distanceTo(from).toFixed(2)})`);
 
 // --- Prize counter ---
 at = await spot(90);
