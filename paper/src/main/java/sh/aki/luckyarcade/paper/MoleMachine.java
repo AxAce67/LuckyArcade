@@ -98,7 +98,8 @@ final class MoleMachine extends Machine {
 
     @Override
     protected List<Solid> solids() {
-        return List.of(new Solid(-0.9f, -0.95f, 0.9f, 0.35f, 0, 2));
+        // Only the cabinet's own height: a barrier over the holes would catch the clicks meant for the moles.
+        return List.of(new Solid(-0.9f, -0.95f, 0.9f, 0.35f, 0, 1));
     }
 
     @Override
@@ -161,8 +162,8 @@ final class MoleMachine extends Machine {
 
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
+        // Only a right-click starts a paid round: a left-click just after one ends must not start the next.
         if (state == State.PLAYING && p.getUniqueId().equals(player)) whack(plugin, p, part);
-        else if (state == State.IDLE || state == State.OVER) start(plugin, p);
     }
 
     private void start(LuckyArcadePlugin plugin, Player p) {

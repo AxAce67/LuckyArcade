@@ -130,7 +130,7 @@ final class ShootingGallery extends Machine {
             }
         }
         // Clicks on the counter start a round.
-        for (int i = -1; i <= 1; i++) clickable(plugin, at(w, i * 1.05f, 0.1f, COUNTER_Z), 0.5f, COUNTER_TOP);
+        for (int i = -1; i <= 1; i++) clickable(plugin, at(w, i * 1.05f, 0.1f, COUNTER_Z + 0.1f), 0.5f, COUNTER_TOP);
         board = text(plugin, at(w, 0, 2.3f, -2.64f), 0.7f);
         board.setBillboard(Display.Billboard.FIXED);
         board.setTransformation(item(new Vector3f(), 0.7f));
@@ -229,8 +229,8 @@ final class ShootingGallery extends Machine {
 
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
+        // Only a right-click starts a paid round; a left-click is a shot.
         if (state == State.PLAYING && p.getUniqueId().equals(player)) shoot(plugin, p);
-        else start(plugin, p);
     }
 
     private void start(LuckyArcadePlugin plugin, Player p) {

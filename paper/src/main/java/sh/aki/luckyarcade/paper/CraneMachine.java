@@ -120,8 +120,9 @@ final class CraneMachine extends Machine {
         moveClaw(0);
         // The start button on the front, and a panel to click.
         block(plugin, at, Material.RED_CONCRETE, new Vector3f(0.55f, FLOOR - 0.12f, 0.21f), new Vector3f(0.16f, 0.16f, 0.06f));
-        clickable(plugin, at(w, 0.55f, FLOOR - 0.35f, 0.3f), 0.4f, 0.45f);
-        clickable(plugin, at(w, -0.3f, 0.1f, 0.3f), 0.6f, 0.7f);
+        // In front of the glass, out of the barrier the case stands in, so clicks reach them.
+        clickable(plugin, at(w, 0.55f, FLOOR - 0.35f, 0.55f), 0.4f, 0.45f);
+        clickable(plugin, at(w, -0.3f, 0.1f, 0.55f), 0.6f, 0.7f);
         board = text(plugin, at(w, 0, 2.4f, 0.22f), 0.5f);
         board.setBillboard(Display.Billboard.FIXED);
         board.setTransformation(item(new Vector3f(), 0.5f));
@@ -190,10 +191,9 @@ final class CraneMachine extends Machine {
         start(plugin, p);
     }
 
+    /** Only a right-click starts a paid go. */
     @Override
-    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        start(plugin, p);
-    }
+    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {}
 
     private void start(LuckyArcadePlugin plugin, Player p) {
         if (state != State.IDLE) {

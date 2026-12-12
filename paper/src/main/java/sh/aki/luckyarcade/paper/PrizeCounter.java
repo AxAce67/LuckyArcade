@@ -61,7 +61,7 @@ final class PrizeCounter extends Machine {
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
             }
         }
-        for (int c = -2; c <= 2; c++) clickable(plugin, at(w, c * 0.5f, 0.1f, DESK_Z + 0.1f), 0.5f, 1.0f);
+        for (int c = -2; c <= 2; c++) clickable(plugin, at(w, c * 0.5f, 0.1f, DESK_Z + 0.45f), 0.5f, 1.0f);
         sign = text(plugin, at(w, 0, 2.55f, SHELF_Z - 0.14f), 0.8f);
         sign.setBillboard(Display.Billboard.FIXED);
         sign.setTransformation(item(new Vector3f(), 0.8f));
