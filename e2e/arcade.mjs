@@ -77,11 +77,11 @@ const [one, two] = boxes;
 a.lines = [];
 a.activateEntity(two);
 check(!!await waitLine(a, /Press the .*1 → button first/, 2000), 'button 2 first only says to press 1');
-a.activateEntity(one);
+// Holding right-click repeats the click every four ticks, as the game does.
+const hold = async (e, ms) => { for (let t = 0; t < ms; t += 200) { a.activateEntity(e); await wait(200); } };
+await hold(one, 1200);
 check(!!await waitLine(a, /Crane game!/, 3000), 'button 1 starts the crane');
-await wait(1000);
-a.activateEntity(one);
-check(!!await waitLine(a, /Now .*2 ↑/, 2000), 'button 1 again stops it');
+check(!!await waitLine(a, /Now hold .*2 ↑/, 2000), 'letting go of button 1 stops it');
 // Free to walk between the buttons: a step to the side and back.
 let from = a.entity.position.clone();
 a.setControlState('left', true);
@@ -93,9 +93,7 @@ a.setControlState('right', true);
 await wait(500);
 a.setControlState('right', false);
 await wait(300);
-a.activateEntity(two);
-await wait(800);
-a.activateEntity(two);
+await hold(two, 800);
 line = await waitLine(a, /You won a prize|Missed|So close/, 12000);
 check(!!line, `crane result after button 2: ${line}`);
 
