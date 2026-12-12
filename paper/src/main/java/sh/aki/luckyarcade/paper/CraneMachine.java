@@ -57,7 +57,29 @@ final class CraneMachine extends Machine {
     /** RIGHT and BACK: the claw moving; WAIT: stopped after button 1, waiting for button 2. */
     private enum State { IDLE, RIGHT, WAIT, BACK, DROPPING }
 
-    private record Prize(Prizes.CranePrize prize, ItemDisplay display, float x, float z) {}
+    /** A prize in the case, where it lies on the floor (it moves when pushed or dropped). */
+    private static final class Prize {
+        final Prizes.CranePrize prize;
+        final ItemDisplay display;
+        float x, z;
+
+        Prize(Prizes.CranePrize prize, ItemDisplay display, float x, float z) {
+            this.prize = prize;
+            this.display = display;
+            this.x = x;
+            this.z = z;
+        }
+    }
+
+    /** Half a prize's width: the claw sits on it closer than this (and a little more, for the arms' grip). */
+    private static final float GRAB = PRIZE / 2 + 0.03f;
+    /** How far out the open arms reach from the middle of the claw: a prize nearer than this and GRAB gets pushed. */
+    private static final float ARM_REACH = 0.25f;
+    /** The claw's height (its hub) when it comes down on top of a prize, and when an arm lands on one. */
+    private static final float ON_PRIZE = FLOOR + PRIZE + 0.07f, ARM_ON_PRIZE = FLOOR + PRIZE + 0.29f;
+    /** What this go has won so far: prizes carried, or pushed or dropped, into the chute. */
+    private final List<Prizes.CranePrize> won = new ArrayList<>();
+    private boolean slippedThisGo;
 
     private final List<Prize> prizes = new ArrayList<>();
     private BlockDisplay trolley, cable, head;
@@ -228,7 +250,7 @@ final class CraneMachine extends Machine {
             z = (float) r.nextDouble(MIN_Z + 0.1, MAX_Z - 0.1);
             if (inChute(x, z, 0.25f)) continue;
             boolean clear = true;
-            for (Prize o : prizes) if (Math.hypot(o.x() - x, o.z() - z) < 0.34) clear = false;
+            for (Prize o : prizes) if (Math.hypot(o.x - x, o.z - z) < 0.34) clear = false;
             if (clear) break;
         }
         ItemDisplay d = itemDisplay(plugin, at, look(p), prizeAt(x, drop ? CEILING - 0.4f : FLOOR, z));
@@ -385,95 +407,185 @@ final class CraneMachine extends Machine {
         }
     }
 
-    /** The claw comes down, closes, lifts, and carries what it holds to the chute. */
+    /**
+     * The claw comes down (onto a prize, if it is over one), closes, lifts, and carries what it holds to the chute.
+     *
+     * <p>What happens depends on where it came down. Over a prize's middle it may hold it (see {@link Grip}); held,
+     * the prize may still slip out on the way, and stays where it falls. With only an arm on a prize, the closing
+     * arms push it towards the middle of the claw. A prize that ends up over the chute falls in and is won.
+     */
     private void drop(LuckyArcadePlugin plugin) {
         if (state == State.IDLE || state == State.DROPPING) return;
         state = State.DROPPING;
         if (task != null) task.cancel();
         task = null;
+        won.clear();
+        slippedThisGo = false;
         int my = go;
         World w = board.getWorld();
         Settings.Crane s = plugin.settings().crane();
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        // The prize nearest the middle of the claw, and how the claw meets it.
+        Prize near = null;
+        double dist = Double.MAX_VALUE;
+        for (Prize p : prizes) {
+            double d = Math.hypot(p.x - clawX, p.z - clawZ);
+            if (d < dist) {
+                dist = d;
+                near = p;
+            }
+        }
+        boolean onTop = near != null && dist < GRAB;
+        boolean armOn = near != null && !onTop && dist < GRAB + ARM_REACH - 0.1f;
+        float stop = onTop ? ON_PRIZE : armOn ? ARM_ON_PRIZE : CLAW_LOW;
+        int down = Math.max(8, Math.round((clawY - stop) / 0.06f));
         w.playSound(base(w), Sound.BLOCK_PISTON_EXTEND, 0.5f, 0.8f);
-        clawY = CLAW_LOW;
-        moveClaw(16);
+        clawY = stop;
+        moveClaw(down);
+        Prize target = near;
         later(plugin, () -> {
             if (my != go) return;
             open = false;
-            moveClaw(4);
+            moveClaw(5);
             w.playSound(at(w, clawX, FLOOR, clawZ), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.6f, 1.4f);
-        }, 17);
-        later(plugin, () -> {
-            if (my != go) return;
-            // The nearest prize under the claw, maybe.
-            Prize under = null;
-            double dist = Double.MAX_VALUE;
-            for (Prize p : prizes) {
-                double d = Math.hypot(p.x() - clawX, p.z() - clawZ);
-                if (d < dist) {
-                    dist = d;
-                    under = p;
+            Prize held = null;
+            if (onTop) {
+                double q = Grip.quality(Math.hypot(target.x - clawX, target.z - clawZ), GRAB);
+                if (r.nextDouble() < Grip.hold(q, s.strength(), target.prize.heavy())) {
+                    held = target;
+                } else {
+                    // The arms close round it but can't hold: they squeeze it a little towards the middle.
+                    push(plugin, target, 0.5f, 0.04f);
                 }
+            } else if (armOn) {
+                // An arm comes down on its side and drags it in as the claw closes.
+                push(plugin, target, 0.45f, 0.05f);
             }
-            Prize caught = under != null && ThreadLocalRandom.current().nextDouble() < Grip.catchChance(dist, s.radius(), s.strength()) ? under : null;
-            boolean slips = caught != null && ThreadLocalRandom.current().nextDouble() < s.dropChance();
-            clawY = CEILING - 0.2f;
-            moveClaw(16);
-            if (caught != null) glide(caught.display(), prizeAt(clawX, clawY - 0.45f, clawZ), 16);
-            if (slips) {
-                Prize fell = caught;
-                later(plugin, () -> {
-                    if (my != go) return;
-                    // Halfway up, it slips back to the floor.
-                    glide(fell.display(), prizeAt(fell.x(), FLOOR, fell.z()), 6);
-                    w.playSound(at(w, fell.x(), FLOOR, fell.z()), Sound.ENTITY_ITEM_FRAME_REMOVE_ITEM, 0.8f, 0.8f);
-                }, 8);
-            }
-            Prize carried = slips ? null : caught;
-            later(plugin, () -> carry(plugin, my, carried, slips), 17);
-        }, 22);
+            Prize carried = held;
+            later(plugin, () -> lift(plugin, my, carried, s), 7);
+        }, down + 1);
     }
 
-    private void carry(LuckyArcadePlugin plugin, int my, Prize carried, boolean slipped) {
+    /** Moves a prize {@code share} of the way towards the middle of the claw, give or take {@code jitter}. */
+    private void push(LuckyArcadePlugin plugin, Prize p, float share, float jitter) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        float x = p.x + (clawX - p.x) * share + (float) r.nextDouble(-jitter, jitter);
+        float z = p.z + (clawZ - p.z) * share + (float) r.nextDouble(-jitter, jitter);
+        land(plugin, p, x, z, FLOOR, 5);
+    }
+
+    /** Lifts the claw, the prize with it if held; it may slip out on the way up or across. */
+    private void lift(LuckyArcadePlugin plugin, int my, Prize held, Settings.Crane s) {
         if (my != go || !spawned()) return;
+        clawY = CEILING - 0.2f;
+        int up = 18;
+        moveClaw(up);
+        float fromX = clawX, fromZ = clawZ;
         float dist = (float) Math.hypot(CHUTE_X - clawX, CHUTE_Z - clawZ);
-        int ticks = Math.max(4, Math.round(dist / 0.05f));
+        int across = Math.max(4, Math.round(dist / 0.035f));
+        // Whether, and when, it slips: anywhere from just off the floor to over the chute.
+        double when = -1;
+        if (held != null) {
+            glide(held.display, prizeAt(clawX, clawY - 0.45f, clawZ), up);
+            double q = Grip.quality(Math.hypot(held.x - clawX, held.z - clawZ), GRAB);
+            if (ThreadLocalRandom.current().nextDouble() < Grip.slip(q, s.dropChance(), held.prize.heavy())) {
+                when = ThreadLocalRandom.current().nextDouble();
+            }
+        }
+        if (when >= 0) {
+            int at = (int) Math.round(when * (up + across));
+            Prize fell = held;
+            later(plugin, () -> {
+                if (my != go || !spawned()) return;
+                slippedThisGo = true;
+                // Where the claw is at that moment: still over the spot, or part way to the chute.
+                float t = at <= up ? 0 : (at - up) / (float) across;
+                float y = at <= up ? FLOOR + (CEILING - 0.65f - FLOOR) * at / up : CEILING - 0.65f;
+                float x = fromX + (CHUTE_X - fromX) * t + (float) ThreadLocalRandom.current().nextDouble(-0.05, 0.05);
+                float z = fromZ + (CHUTE_Z - fromZ) * t + (float) ThreadLocalRandom.current().nextDouble(-0.05, 0.05);
+                land(plugin, fell, x, z, y, 3);
+            }, Math.max(1, at));
+        }
+        Prize carried = when >= 0 ? null : held;
+        later(plugin, () -> carry(plugin, my, carried, across), up + 1);
+    }
+
+    /**
+     * Drops a prize from height {@code y} to the floor at (x, z), or into the chute if it is over it; then pushes it
+     * clear of any prize it would land on.
+     */
+    private void land(LuckyArcadePlugin plugin, Prize p, float x, float z, float y, int ticksAfter) {
+        x = Math.max(MIN_X - 0.1f + PRIZE / 2, Math.min(MAX_X + 0.1f - PRIZE / 2, x));
+        z = Math.max(MIN_Z - 0.1f + PRIZE / 2, Math.min(MAX_Z + 0.08f - PRIZE / 2, z));
+        World w = board.getWorld();
+        int fall = Math.max(3, Math.round((y - FLOOR) / 0.12f));
+        if (inChute(x, z, 0.02f)) {
+            prizes.remove(p);
+            won.add(p.prize);
+            glide(p.display, prizeAt(CHUTE_X, FLOOR - 0.5f, CHUTE_Z), fall + 4);
+            w.playSound(at(w, CHUTE_X, FLOOR, CHUTE_Z), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.2f);
+            later(plugin, () -> {
+                p.display.remove();
+                parts.remove(p.display);
+            }, fall + 5);
+            later(plugin, () -> {
+                if (spawned()) addPrize(plugin, base(board.getWorld()), true);
+            }, 40);
+            return;
+        }
+        // Not on top of another: slide off it.
+        for (int i = 0; i < 6; i++) {
+            for (Prize o : prizes) {
+                if (o == p) continue;
+                double d = Math.hypot(o.x - x, o.z - z);
+                if (d < PRIZE * 0.8 && d > 1e-4) {
+                    x = o.x + (float) ((x - o.x) / d * PRIZE * 0.8);
+                    z = o.z + (float) ((z - o.z) / d * PRIZE * 0.8);
+                } else if (d <= 1e-4) {
+                    x += 0.1f;
+                }
+            }
+        }
+        p.x = Math.max(MIN_X - 0.1f + PRIZE / 2, Math.min(MAX_X + 0.1f - PRIZE / 2, x));
+        p.z = Math.max(MIN_Z - 0.1f + PRIZE / 2, Math.min(MAX_Z + 0.08f - PRIZE / 2, z));
+        glide(p.display, prizeAt(p.x, FLOOR, p.z), Math.max(ticksAfter, fall));
+        if (y > FLOOR + 0.05f) w.playSound(at(w, p.x, FLOOR, p.z), Sound.ENTITY_ITEM_FRAME_REMOVE_ITEM, 0.8f, 0.8f);
+    }
+
+    /** Carries the claw to the chute, opens it there (what it still holds falls in), and ends the go. */
+    private void carry(LuckyArcadePlugin plugin, int my, Prize carried, int ticks) {
+        if (my != go || !spawned()) return;
         clawX = CHUTE_X;
         clawZ = CHUTE_Z;
         moveClaw(ticks);
-        if (carried != null) glide(carried.display(), prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
+        if (carried != null) glide(carried.display, prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
         later(plugin, () -> {
             if (my != go || !spawned()) return;
             open = true;
             moveClaw(4);
-            World w = board.getWorld();
-            if (carried != null) {
-                glide(carried.display(), prizeAt(CHUTE_X, FLOOR - 0.5f, CHUTE_Z), 8);
-                later(plugin, () -> {
-                    carried.display().remove();
-                    parts.remove(carried.display());
-                }, 9);
-                prizes.remove(carried);
-                later(plugin, () -> {
-                    if (spawned()) addPrize(plugin, base(board.getWorld()), true);
-                }, 30);
-            }
-            settle(plugin, carried != null ? carried.prize() : null, slipped);
-            w.playSound(base(w), carried != null ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 1f);
-            if (carried != null) w.spawnParticle(Particle.HAPPY_VILLAGER, at(w, CHUTE_X, FLOOR + 0.3f, CHUTE_Z + 0.3f), 12, 0.2, 0.2, 0.2, 0);
+            // Still held (it did not slip on the way): it drops into the chute.
+            if (carried != null && prizes.contains(carried)) land(plugin, carried, CHUTE_X, CHUTE_Z, clawY - 0.45f, 4);
+            later(plugin, () -> {
+                if (my != go || !spawned()) return;
+                World w = board.getWorld();
+                boolean any = !won.isEmpty();
+                w.playSound(base(w), any ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 1f);
+                if (any) w.spawnParticle(Particle.HAPPY_VILLAGER, at(w, CHUTE_X, FLOOR + 0.3f, CHUTE_Z + 0.3f), 12, 0.2, 0.2, 0.2, 0);
+                settle(plugin, List.copyOf(won), slippedThisGo);
+            }, 8);
         }, ticks + 2);
     }
 
     /** The go is over: the prize if any, and the player free to walk again. */
-    private void settle(LuckyArcadePlugin plugin, Prizes.CranePrize won, boolean slipped) {
+    private void settle(LuckyArcadePlugin plugin, List<Prizes.CranePrize> wins, boolean slipped) {
         UUID who = player;
         state = State.IDLE;
         player = null;
         if (who != null) {
             var off = Bukkit.getOfflinePlayer(who);
-            plugin.book().score(off, GAME, won != null ? 1 : 0);
+            plugin.book().score(off, GAME, wins.size());
             Player p = off.getPlayer();
-            if (won != null) {
+            for (Prizes.CranePrize won : wins) {
                 if (won.item() != null) {
                     if (p != null) {
                         LuckyArcadePlugin.give(p, won.item());
@@ -484,14 +596,13 @@ final class CraneMachine extends Machine {
                     if (p != null) plugin.lang().send(p, "crane.won-tickets", Lang.tag("tickets", won.tickets()),
                             Lang.tag("total", plugin.book().tickets(off)));
                 }
-            } else if (p != null) {
-                plugin.lang().send(p, slipped ? "crane.slipped" : "crane.missed");
             }
+            if (wins.isEmpty() && p != null) plugin.lang().send(p, slipped ? "crane.slipped" : "crane.missed");
         }
         if (spawned()) later(plugin, () -> {
             if (state == State.IDLE) showIdle(plugin);
         }, 40);
-        if (spawned()) board.text(MiniText.of(sign(plugin, won != null ? "sign.crane.won" : "sign.crane.missed")));
+        if (spawned()) board.text(MiniText.of(sign(plugin, !wins.isEmpty() ? "sign.crane.won" : "sign.crane.missed")));
     }
 
     static Component name(ItemStack item) {
@@ -506,7 +617,7 @@ final class CraneMachine extends Machine {
         task = null;
         if (state == State.IDLE) return;
         go++;
-        settle(plugin, null, false);
+        settle(plugin, List.of(), false);
     }
 
     /** The player gone: no more presses come, so the claw stops, then goes back and comes down by itself. */

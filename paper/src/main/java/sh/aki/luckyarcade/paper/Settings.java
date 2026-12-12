@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
-    record Crane(long price, int seconds, double strength, double dropChance, double radius) {}
+    record Crane(long price, int seconds, double strength, double dropChance) {}
 
     record Mole(long price, int seconds, double ticketsPerPoint) {}
 
@@ -24,8 +24,7 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         String language = c.getString("language", "auto");
         if (!language.equals("en") && !language.equals("ja")) language = "auto";
         ConfigurationSection g = section(c, "games.crane");
-        Crane crane = new Crane(price(g, 500), seconds(g, 20), unit(g, "strength", 0.6), unit(g, "drop-chance", 0.25),
-                Math.max(0.05, Math.min(0.6, g.getDouble("radius", 0.35))));
+        Crane crane = new Crane(price(g, 500), seconds(g, 20), unit(g, "strength", 0.6), unit(g, "drop-chance", 0.25));
         g = section(c, "games.mole");
         Mole mole = new Mole(price(g, 100), seconds(g, 30), perPoint(g));
         g = section(c, "games.shooting");

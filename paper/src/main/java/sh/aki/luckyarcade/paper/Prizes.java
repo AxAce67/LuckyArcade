@@ -21,8 +21,15 @@ final class Prizes {
     /** At the counter: {@code item} for {@code tickets}. */
     record CounterPrize(ItemStack item, long tickets) {}
 
-    /** In the crane: an item, or {@code tickets} tickets when item is null; picked with {@code weight}. */
-    record CranePrize(ItemStack item, long tickets, int weight) {}
+    /**
+     * In the crane: an item, or {@code tickets} tickets when item is null; picked with {@code weight}. {@code heavy}
+     * is how hard it is to hold: 1 a normal prize, 2 twice as heavy (held half as often, slips twice as often).
+     */
+    record CranePrize(ItemStack item, long tickets, int weight, double heavy) {
+        CranePrize(ItemStack item, long tickets, int weight) {
+            this(item, tickets, weight, 1);
+        }
+    }
 
     private final File file;
     private final Logger log;
@@ -58,8 +65,9 @@ final class Prizes {
                 ItemStack item = (ItemStack) m.get("item");
                 long tickets = m.get("tickets") instanceof Number n ? n.longValue() : 0;
                 int weight = m.get("weight") instanceof Number n ? n.intValue() : 1;
+                double heavy = m.get("heavy") instanceof Number n ? Math.max(0.2, Math.min(5, n.doubleValue())) : 1;
                 if ((item == null || item.getType().isAir()) && tickets <= 0 || weight <= 0) throw new IllegalArgumentException();
-                crane.add(new CranePrize(item == null || item.getType().isAir() ? null : item, tickets, weight));
+                crane.add(new CranePrize(item == null || item.getType().isAir() ? null : item, tickets, weight, heavy));
             } catch (RuntimeException e) {
                 log.warning("Skipping a bad crane prize in prizes.yml: " + m);
             }
@@ -77,11 +85,11 @@ final class Prizes {
         counter.add(new CounterPrize(new ItemStack(Material.MUSIC_DISC_CAT), 600));
         crane.add(new CranePrize(new ItemStack(Material.WHITE_WOOL), 0, 4));
         crane.add(new CranePrize(new ItemStack(Material.PINK_WOOL), 0, 4));
-        crane.add(new CranePrize(new ItemStack(Material.CAKE), 0, 3));
+        crane.add(new CranePrize(new ItemStack(Material.CAKE), 0, 3, 1.5));
         crane.add(new CranePrize(new ItemStack(Material.PUMPKIN_PIE, 4), 0, 3));
         crane.add(new CranePrize(null, 30, 3));
-        crane.add(new CranePrize(null, 100, 1));
-        crane.add(new CranePrize(new ItemStack(Material.GOLDEN_APPLE), 0, 1));
+        crane.add(new CranePrize(null, 100, 1, 1.5));
+        crane.add(new CranePrize(new ItemStack(Material.GOLDEN_APPLE), 0, 1, 2));
     }
 
     void save() {
@@ -90,7 +98,8 @@ final class Prizes {
                 "Lucky Arcade prizes. Add them in game with /arcade prize add <tickets> and /arcade prize crane <weight>,",
                 "holding the item; /arcade prize list and remove. Edit by hand with the server stopped, or /arcade reload after.",
                 "counter: items players trade their tickets for, in the order shown.",
-                "crane: what fills the crane, picked by weight; an entry with tickets and no item is a bundle of tickets."));
+                "crane: what fills the crane, picked by weight; an entry with tickets and no item is a bundle of tickets.",
+                "heavy (crane, optional): how hard it is to hold, 1 normal, 2 twice as heavy; up to 5."));
         List<Map<String, Object>> c = new ArrayList<>();
         for (CounterPrize p : counter) c.add(Map.of("item", p.item(), "tickets", p.tickets()));
         yaml.set("counter", c);
@@ -100,6 +109,7 @@ final class Prizes {
             if (p.item() != null) m.put("item", p.item());
             if (p.tickets() > 0) m.put("tickets", p.tickets());
             m.put("weight", p.weight());
+            if (p.heavy() != 1) m.put("heavy", p.heavy());
             k.add(m);
         }
         yaml.set("crane", k);

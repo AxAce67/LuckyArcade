@@ -20,30 +20,20 @@ class CoreTest {
     }
 
     @Test
-    void gripFadesToTheEdge() {
-        assertEquals(0.6, Grip.catchChance(0, 0.4, 0.6), 1e-9);
-        assertEquals(0.3, Grip.catchChance(0.2, 0.4, 0.6), 1e-9);
-        assertEquals(0, Grip.catchChance(0.4, 0.4, 0.6));
-        assertEquals(0, Grip.catchChance(1, 0.4, 0.6));
-        assertEquals(1, Grip.catchChance(0, 0.4, 5), 1e-9);
+    void gripIsBetterInTheMiddleAndForLightPrizes() {
+        assertEquals(1, Grip.quality(0, 0.2), 1e-9);
+        assertEquals(0.5, Grip.quality(0.1, 0.2), 1e-9);
+        assertEquals(0, Grip.quality(0.3, 0.2));
+        assertEquals(0.6, Grip.hold(1, 0.6, 1), 1e-9);
+        assertEquals(0.3, Grip.hold(0, 0.6, 1), 1e-9);
+        assertEquals(0.3, Grip.hold(1, 0.6, 2), 1e-9);
+        assertEquals(1, Grip.hold(1, 5, 0.5), 1e-9);
+        assertEquals(0.25, Grip.slip(1, 0.25, 1), 1e-9);
+        assertEquals(0.625, Grip.slip(0, 0.25, 1), 1e-9);
+        assertEquals(0.95, Grip.slip(0, 0.9, 3), 1e-9);
         assertEquals(0.45, Grip.perfect(0.6, 0.25), 1e-9);
-        assertEquals(0.15, Grip.near(0.6, 0.25), 1e-9);
-    }
-
-    @Test
-    void nearIsTheMeanOverTheDisc() {
-        // Points spread evenly over the disc: the mean catch chance is a third of full strength.
-        double sum = 0;
-        int n = 0;
-        for (double x = -1; x <= 1; x += 0.002) {
-            for (double y = -1; y <= 1; y += 0.002) {
-                double r = Math.hypot(x, y);
-                if (r >= 1) continue;
-                sum += Grip.catchChance(r, 1, 1);
-                n++;
-            }
-        }
-        assertEquals(1.0 / 3, sum / n, 1e-3);
+        double near = Grip.near(0.6, 0.25);
+        assertTrue(near > 0 && near < Grip.perfect(0.6, 0.25), "near " + near);
     }
 
     @Test

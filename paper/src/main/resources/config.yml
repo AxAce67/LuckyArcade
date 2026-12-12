@@ -32,12 +32,12 @@ games:
     price: 500
     # Seconds to press button 2 after button 1 before the claw goes back by itself.
     seconds: 20
-    # Chance to close on a prize right under the claw (0 to 1); less the further it is from the middle.
+    # How strong the claw is (0 to 1): the chance to hold a prize with the claw right over its middle.
+    # Off-centre it holds less often, down to half of this at the prize's edge. Heavy prizes (prizes.yml) are held less.
     strength: 0.6
-    # Chance to drop a caught prize on the way to the chute.
+    # Chance a held prize slips out on the way to the chute (right in the middle; up to 2.5 times this off-centre).
+    # A prize that slips stays where it falls, so players can work it towards the chute; one falling in the chute counts.
     drop-chance: 0.25
-    # How far from the middle of the claw (blocks) it can still catch a prize.
-    radius: 0.35
   mole:
     price: 100
     seconds: 30
