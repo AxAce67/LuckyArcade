@@ -13,7 +13,7 @@ games:
   crane:
     # Money for one go.
     price: 500
-    # Time to move the claw before it comes down by itself.
+    # Seconds to press button 2 after button 1 before the claw goes back by itself.
     seconds: 20
     # Chance to close on a prize right under the claw (0 to 1); less the further it is from the middle.
     strength: 0.6

@@ -7,23 +7,16 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerAnimationType;
-import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 
 /**
- * How a player in a game steers it: the keys move the crane's claw, a swing of the arm fires at the shooting
- * gallery. Clicks on blocks while shooting are only shots, so nothing is broken by accident.
+ * How a player in a game steers it: a swing of the arm fires at the shooting gallery. Clicks on blocks while shooting are only shots, so nothing is broken by accident.
  */
 final class Controls implements Listener {
     private final LuckyArcadePlugin plugin;
 
     Controls(LuckyArcadePlugin plugin) {
         this.plugin = plugin;
-    }
-
-    @EventHandler
-    public void onInput(PlayerInputEvent e) {
-        if (plugin.machines().playedBy(e.getPlayer()) instanceof CraneMachine crane) crane.input(plugin, e.getPlayer(), e.getInput());
     }
 
     @EventHandler

@@ -7,7 +7,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -26,24 +25,28 @@ import org.joml.Vector3f;
 import sh.aki.luckyarcade.core.Grip;
 
 /**
- * A crane game: a glass case of prizes with a claw over them. Pay at the button and you stand in front of it; move the
- * claw with W, A, S and D, and press jump to bring it down (it comes down by itself when the time is up). It closes,
- * lifts, and carries what it caught to the chute in the front corner. The nearer a prize is to the middle of the claw,
- * the likelier it holds; it may still slip on the way up.
+ * A crane game with two buttons, as in an arcade: a glass case of prizes with a claw over the chute in the front left
+ * corner. Button 1 pays and sends the claw right; press it again to stop. Button 2 sends it back; press it again and
+ * it comes down. Between the two the player is free to walk round and look from the side. The claw closes, lifts,
+ * and carries what it caught to the chute. The nearer a prize is to the middle of the claw, the likelier it holds; it
+ * may still slip on the way up.
  */
 final class CraneMachine extends Machine {
     static final String GAME = "crane";
     private static final float FLOOR = 0.8f;
     private static final float CEILING = 2.05f;
     private static final float MIN_X = -0.72f, MAX_X = 0.72f, MIN_Z = -1.55f, MAX_Z = -0.08f;
-    /** The chute, in the front right corner: prizes dropped here come out. */
-    private static final float CHUTE_X = 0.55f, CHUTE_Z = -0.27f, CHUTE = 0.4f;
+    /** The chute, in the front left corner, where the claw starts: prizes dropped here come out. */
+    private static final float CHUTE_X = -0.55f, CHUTE_Z = -0.27f, CHUTE = 0.4f;
+    /** The two buttons on the front, left and right of the middle. */
+    private static final float BUTTON_1 = -0.2f, BUTTON_2 = 0.2f;
     private static final float SPEED = 0.04f;
     private static final int PRIZES = 7;
     private static final float PRIZE = 0.38f;
     private static final float CLAW_LOW = FLOOR + 0.3f;
 
-    private enum State { IDLE, MOVING, DROPPING }
+    /** RIGHT and BACK: the claw moving; WAIT: stopped after button 1, waiting for button 2. */
+    private enum State { IDLE, RIGHT, WAIT, BACK, DROPPING }
 
     private record Prize(Prizes.CranePrize prize, ItemDisplay display, float x, float z) {}
 
@@ -56,7 +59,8 @@ final class CraneMachine extends Machine {
     private String playerName;
     private float clawX = CHUTE_X, clawZ = CHUTE_Z, clawY = CEILING - 0.2f;
     private boolean open = true;
-    private Input input;
+    private Entity button1, button2;
+    /** When the current step goes on by itself if no button is pressed. */
     private int endTick;
     private BukkitTask task;
     /** Bumped when a go ends early, so its scheduled steps do nothing. */
@@ -117,11 +121,15 @@ final class CraneMachine extends Machine {
         clawY = CEILING - 0.2f;
         open = true;
         moveClaw(0);
-        // The start button on the front, and a panel to click.
-        block(plugin, at, Material.RED_CONCRETE, new Vector3f(0.55f, FLOOR - 0.12f, 0.21f), new Vector3f(0.16f, 0.16f, 0.06f));
+        // The two buttons on a panel, with what they do printed over them.
+        block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, FLOOR - 0.12f, 0.2f), new Vector3f(0.7f, 0.26f, 0.04f));
+        block(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(BUTTON_1, FLOOR - 0.15f, 0.23f), new Vector3f(0.15f, 0.15f, 0.05f));
+        block(plugin, at, Material.ORANGE_CONCRETE, new Vector3f(BUTTON_2, FLOOR - 0.15f, 0.23f), new Vector3f(0.15f, 0.15f, 0.05f));
+        label(plugin, w, BUTTON_1, "<aqua><b>1 →");
+        label(plugin, w, BUTTON_2, "<gold><b>2 ↑");
         // In front of the glass, out of the barrier the case stands in, so clicks reach them.
-        clickable(plugin, at(w, 0.55f, FLOOR - 0.35f, 0.55f), 0.4f, 0.45f);
-        clickable(plugin, at(w, -0.3f, 0.1f, 0.55f), 0.6f, 0.7f);
+        button1 = clickable(plugin, at(w, BUTTON_1, FLOOR - 0.45f, 0.45f), 0.35f, 0.5f);
+        button2 = clickable(plugin, at(w, BUTTON_2, FLOOR - 0.45f, 0.45f), 0.35f, 0.5f);
         board = text(plugin, at(w, 0, 2.4f, 0.22f), 0.5f);
         board.setBillboard(Display.Billboard.FIXED);
         board.setTransformation(item(new Vector3f(), 0.5f));
@@ -130,6 +138,14 @@ final class CraneMachine extends Machine {
         prizes.clear();
         for (int i = 0; i < PRIZES; i++) addPrize(plugin, at, false);
         showIdle(plugin);
+    }
+
+    private void label(LuckyArcadePlugin plugin, World w, float x, String mini) {
+        TextDisplay t = text(plugin, at(w, x, FLOOR + 0.0f, 0.23f), 0.35f);
+        t.setBillboard(Display.Billboard.FIXED);
+        t.setTransformation(item(new Vector3f(), 0.35f));
+        t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        t.text(MiniText.of(mini));
     }
 
     private void showIdle(LuckyArcadePlugin plugin) {
@@ -187,18 +203,38 @@ final class CraneMachine extends Machine {
 
     @Override
     void use(LuckyArcadePlugin plugin, Player p, Entity part) {
-        start(plugin, p);
+        press(plugin, p, part);
     }
 
-    /** Only a right-click starts a paid go. */
+    /** A left-click presses a button as well, but never starts a paid go. */
     @Override
-    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {}
+    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
+        if (state != State.IDLE) press(plugin, p, part);
+    }
 
-    private void start(LuckyArcadePlugin plugin, Player p) {
-        if (state != State.IDLE) {
-            if (!p.getUniqueId().equals(player)) plugin.lang().send(p, "busy", Lang.tag("name", playerName));
+    private void press(LuckyArcadePlugin plugin, Player p, Entity part) {
+        if (state == State.IDLE) {
+            if (part == button2) plugin.lang().send(p, "crane.press-1");
+            else start(plugin, p);
             return;
         }
+        if (!p.getUniqueId().equals(player)) {
+            plugin.lang().send(p, "busy", Lang.tag("name", playerName));
+            return;
+        }
+        World w = p.getWorld();
+        int seconds = plugin.settings().crane().seconds();
+        if (part == button1 && state == State.RIGHT) {
+            stop(plugin, seconds);
+        } else if (part == button2 && state == State.WAIT) {
+            state = State.BACK;
+            w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.8f, 1.4f);
+        } else if (part == button2 && state == State.BACK) {
+            drop(plugin);
+        }
+    }
+
+    private void start(LuckyArcadePlugin plugin, Player p) {
         Machine other = plugin.machines().playedBy(p);
         if (other != null && other != this) {
             plugin.lang().send(p, "already-playing");
@@ -208,74 +244,68 @@ final class CraneMachine extends Machine {
             plugin.lang().send(p, "crane.empty");
             return;
         }
-        if (p.isInsideVehicle()) p.leaveVehicle();
         if (!plugin.charge(p, plugin.settings().crane().price())) return;
         player = p.getUniqueId();
         playerName = p.getName();
-        state = State.MOVING;
-        input = null;
+        state = State.RIGHT;
         go++;
-        endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
+        endTick = Integer.MAX_VALUE;
         World w = p.getWorld();
-        // Stand in front of the case, looking down into it; the keys now steer the claw, not the player.
-        Location stand = at(w, 0, 0, 0.85f);
-        Vector3f in = new Vector3f(0, 0, -1).rotate(turn());
-        stand.setYaw((float) Math.toDegrees(Math.atan2(-in.x, in.z)));
-        stand.setPitch(30);
-        p.teleport(stand);
-        Hold.start(p);
-        plugin.lang().send(p, "crane.start", Lang.tag("seconds", plugin.settings().crane().seconds()));
+        plugin.lang().send(p, "crane.start");
+        w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.8f, 1.2f);
         w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.2f);
         if (task != null) task.cancel();
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(plugin), 1, 1);
     }
 
-    /** The player's keys, from {@link Controls}. */
-    void input(LuckyArcadePlugin plugin, Player p, Input in) {
-        if (state != State.MOVING || !p.getUniqueId().equals(player)) return;
-        input = in;
-        if (in.isJump()) {
-            drop(plugin);
-        } else if (in.isSneak()) {
-            // Sneak: walk away. The claw comes down now and what it wins is still theirs.
-            Hold.stop(p);
-            drop(plugin);
-        }
+    /** Button 1 let go (or the claw at the right end): wait for button 2. */
+    private void stop(LuckyArcadePlugin plugin, int seconds) {
+        state = State.WAIT;
+        endTick = Bukkit.getCurrentTick() + seconds * 20;
+        World w = board.getWorld();
+        w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_OFF, 0.8f, 1.2f);
+        Player p = Bukkit.getPlayer(player);
+        if (p != null) plugin.lang().send(p, "crane.now-2");
     }
 
     private void tick(LuckyArcadePlugin plugin) {
-        if (!spawned() || state != State.MOVING) {
+        if (!spawned() || state == State.IDLE || state == State.DROPPING) {
             if (task != null) task.cancel();
             task = null;
             return;
         }
-        Player p = Bukkit.getPlayer(player);
-        if (p == null) {
-            drop(plugin);
-            return;
-        }
         int now = Bukkit.getCurrentTick();
-        if (input != null) {
-            float dx = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
-            float dz = (input.isBackward() ? 1 : 0) - (input.isForward() ? 1 : 0);
-            if (dx != 0 || dz != 0) {
-                clawX = Math.max(MIN_X, Math.min(MAX_X, clawX + dx * SPEED));
-                clawZ = Math.max(MIN_Z, Math.min(MAX_Z, clawZ + dz * SPEED));
+        Player p = Bukkit.getPlayer(player);
+        int seconds = plugin.settings().crane().seconds();
+        switch (state) {
+            case RIGHT -> {
+                clawX = Math.min(MAX_X, clawX + SPEED);
                 moveClaw(2);
-                if (now % 4 == 0) p.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
+                if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
+                if (clawX >= MAX_X) stop(plugin, seconds);
             }
+            case BACK -> {
+                clawZ = Math.max(MIN_Z, clawZ - SPEED);
+                moveClaw(2);
+                if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
+                if (clawZ <= MIN_Z) drop(plugin);
+            }
+            case WAIT -> {
+                // Gone, or no press in time: the claw goes back on its own, all the way.
+                if (p == null || now >= endTick) state = State.BACK;
+            }
+            default -> {}
         }
-        int left = Math.max(0, (endTick - now + 19) / 20);
-        if (now % 5 == 0) {
-            board.text(MiniText.of(sign(plugin, "sign.crane.playing", "seconds", left)));
-            p.sendActionBar(plugin.lang().get(p, "crane.bar", Lang.tag("seconds", left)));
+        if (now % 5 == 0 && spawned()) {
+            String key = state == State.WAIT ? "sign.crane.wait" : "sign.crane.playing";
+            board.text(MiniText.of(sign(plugin, key, "seconds", Math.max(0, (endTick - now + 19) / 20))));
+            if (p != null) p.sendActionBar(plugin.lang().get(p, state == State.RIGHT ? "crane.bar.1" : "crane.bar.2"));
         }
-        if (now >= endTick) drop(plugin);
     }
 
     /** The claw comes down, closes, lifts, and carries what it holds to the chute. */
     private void drop(LuckyArcadePlugin plugin) {
-        if (state != State.MOVING) return;
+        if (state == State.IDLE || state == State.DROPPING) return;
         state = State.DROPPING;
         if (task != null) task.cancel();
         task = null;
@@ -358,8 +388,6 @@ final class CraneMachine extends Machine {
         state = State.IDLE;
         player = null;
         if (who != null) {
-            Player held = Bukkit.getPlayer(who);
-            if (held != null) Hold.stop(held);
             var off = Bukkit.getOfflinePlayer(who);
             plugin.book().score(off, GAME, won != null ? 1 : 0);
             Player p = off.getPlayer();
@@ -399,11 +427,10 @@ final class CraneMachine extends Machine {
         settle(plugin, null, false);
     }
 
+    /** The player gone: the claw finishes its go by itself (button 1 stops where it is, then on). */
     @Override
     void quit(LuckyArcadePlugin plugin, Player p) {
-        if (!p.getUniqueId().equals(player)) return;
-        Hold.stop(p);
-        if (state == State.MOVING) drop(plugin);
+        if (p.getUniqueId().equals(player) && state == State.RIGHT) stop(plugin, 0);
     }
 
     @Override
@@ -416,5 +443,6 @@ final class CraneMachine extends Machine {
         prizes.clear();
         board = null;
         trolley = cable = head = null;
+        button1 = button2 = null;
     }
 }

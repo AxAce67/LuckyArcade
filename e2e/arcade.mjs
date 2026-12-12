@@ -71,33 +71,33 @@ at = await spot(80);
 check(!!await place(a, 'crane'), 'crane placed');
 await wait(1000);
 base = new Vec3(at.x, -60, at.z - 3);
-boxes = clicks(a, base, 3);
-check(boxes.length >= 2, `crane has click spots (${boxes.length})`);
+boxes = clicks(a, base, 3).sort((p, q) => p.position.x - q.position.x);
+check(boxes.length === 2, `crane has two buttons (${boxes.length})`);
+const [one, two] = boxes;
 a.lines = [];
-a.activateEntity(boxes[0]);
-check(!!await waitLine(a, /Crane game!/, 3000), 'crane started');
-await wait(500);
-// The player stands still and the keys steer the claw: send them as the game does.
-const keys = k => a._client.write('player_input', { inputs: { forward: false, backward: false, left: false, right: false, jump: false, shift: false, sprint: false, ...k } });
-keys({ left: true });
-await wait(1200);
-keys({ forward: true });
-await wait(1200);
-keys({});
-await wait(300);
-keys({ jump: true });
-await wait(200);
-keys({});
-line = await waitLine(a, /You won a prize|Missed|So close/, 12000);
-check(!!line, `crane result after jump: ${line}`);
+a.activateEntity(two);
+check(!!await waitLine(a, /Press the .*1 → button first/, 2000), 'button 2 first only says to press 1');
+a.activateEntity(one);
+check(!!await waitLine(a, /Crane game!/, 3000), 'button 1 starts the crane');
 await wait(1000);
-// Free to walk again.
-const from = a.entity.position.clone();
-a.setControlState('back', true);
-await wait(800);
-a.setControlState('back', false);
+a.activateEntity(one);
+check(!!await waitLine(a, /Now .*2 ↑/, 2000), 'button 1 again stops it');
+// Free to walk between the buttons: a step to the side and back.
+let from = a.entity.position.clone();
+a.setControlState('left', true);
+await wait(500);
+a.setControlState('left', false);
 await wait(300);
-check(a.entity.position.distanceTo(from) > 0.5, `walks again after (${a.entity.position.distanceTo(from).toFixed(2)})`);
+check(a.entity.position.distanceTo(from) > 0.3, 'walks between the two buttons');
+a.setControlState('right', true);
+await wait(500);
+a.setControlState('right', false);
+await wait(300);
+a.activateEntity(two);
+await wait(800);
+a.activateEntity(two);
+line = await waitLine(a, /You won a prize|Missed|So close/, 12000);
+check(!!line, `crane result after button 2: ${line}`);
 
 // --- Prize counter ---
 at = await spot(90);
