@@ -1,0 +1,433 @@
+package sh.aki.luckyarcade.paper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Input;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.joml.Vector3f;
+import sh.aki.luckyarcade.core.Grip;
+
+/**
+ * A crane game: a glass case of prizes with a claw over them. Pay at the button and you sit in front of it; move the
+ * claw with W, A, S and D, and press jump to bring it down (it comes down by itself when the time is up). It closes,
+ * lifts, and carries what it caught to the chute in the front corner. The nearer a prize is to the middle of the claw,
+ * the likelier it holds; it may still slip on the way up.
+ */
+final class CraneMachine extends Machine {
+    static final String GAME = "crane";
+    private static final float FLOOR = 0.8f;
+    private static final float CEILING = 2.05f;
+    private static final float MIN_X = -0.72f, MAX_X = 0.72f, MIN_Z = -1.55f, MAX_Z = -0.08f;
+    /** The chute, in the front right corner: prizes dropped here come out. */
+    private static final float CHUTE_X = 0.55f, CHUTE_Z = -0.27f, CHUTE = 0.4f;
+    private static final float SPEED = 0.04f;
+    private static final int PRIZES = 7;
+    private static final float PRIZE = 0.38f;
+    private static final float CLAW_LOW = FLOOR + 0.3f;
+
+    private enum State { IDLE, MOVING, DROPPING }
+
+    private record Prize(Prizes.CranePrize prize, ItemDisplay display, float x, float z) {}
+
+    private final List<Prize> prizes = new ArrayList<>();
+    private BlockDisplay trolley, cable, head;
+    private final BlockDisplay[] prongs = new BlockDisplay[4];
+    private TextDisplay board;
+    private Entity seat;
+    private State state = State.IDLE;
+    private UUID player;
+    private String playerName;
+    private float clawX = CHUTE_X, clawZ = CHUTE_Z, clawY = CEILING - 0.2f;
+    private boolean open = true;
+    private Input input;
+    private int endTick;
+    private BukkitTask task;
+    /** Bumped when a go ends early, so its scheduled steps do nothing. */
+    private int go;
+
+    CraneMachine(UUID id, String world, int x, int y, int z, int facing) {
+        super(id, world, x, y, z, facing);
+    }
+
+    @Override
+    String game() {
+        return GAME;
+    }
+
+    @Override
+    boolean spawned() {
+        return board != null && board.isValid();
+    }
+
+    @Override
+    protected List<Solid> solids() {
+        return List.of(new Solid(-0.95f, -1.8f, 0.95f, 0.2f, 0, 3));
+    }
+
+    @Override
+    protected void build(LuckyArcadePlugin plugin, World w, Location at) {
+        // Cabinet, the floor of the case, the glass, the roof with lights, the chute.
+        block(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, FLOOR / 2, -0.8f), new Vector3f(1.9f, FLOOR, 1.95f));
+        block(plugin, at, Material.WHITE_CONCRETE, new Vector3f(0, FLOOR / 2, 0.18f), new Vector3f(1.7f, 0.5f, 0.02f));
+        block(plugin, at, Material.LIGHT_BLUE_WOOL, new Vector3f(0, FLOOR + 0.005f, -0.8f), new Vector3f(1.8f, 0.01f, 1.85f));
+        block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(CHUTE_X, FLOOR + 0.012f, CHUTE_Z), new Vector3f(CHUTE, 0.01f, CHUTE));
+        block(plugin, at, Material.GLASS, new Vector3f(CHUTE_X - CHUTE / 2, FLOOR + 0.1f, CHUTE_Z), new Vector3f(0.02f, 0.2f, CHUTE));
+        block(plugin, at, Material.GLASS, new Vector3f(CHUTE_X, FLOOR + 0.1f, CHUTE_Z - CHUTE / 2), new Vector3f(CHUTE, 0.2f, 0.02f));
+        float glassH = 2.25f - FLOOR;
+        float gy = FLOOR + glassH / 2;
+        block(plugin, at, Material.GLASS, new Vector3f(0, gy, 0.15f), new Vector3f(1.9f, glassH, 0.02f));
+        block(plugin, at, Material.GLASS, new Vector3f(0, gy, -1.75f), new Vector3f(1.9f, glassH, 0.02f));
+        block(plugin, at, Material.GLASS, new Vector3f(-0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
+        block(plugin, at, Material.GLASS, new Vector3f(0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
+        for (float[] c : new float[][] {{-0.95f, 0.15f}, {0.95f, 0.15f}, {-0.95f, -1.75f}, {0.95f, -1.75f}}) {
+            block(plugin, at, Material.WHITE_CONCRETE, new Vector3f(c[0], gy, c[1]), new Vector3f(0.06f, glassH, 0.06f));
+        }
+        block(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, 2.4f, -0.8f), new Vector3f(1.96f, 0.3f, 2.0f));
+        for (int i = 0; i < 7; i++) {
+            BlockDisplay bulb = block(plugin, at, i % 2 == 0 ? Material.YELLOW_CONCRETE : Material.WHITE_CONCRETE,
+                    new Vector3f(-0.84f + i * 0.28f, 2.4f, 0.205f), new Vector3f(0.08f, 0.08f, 0.02f));
+            bulb.setGlowing(i % 2 == 0);
+            bulb.setGlowColorOverride(Color.fromRGB(0xffe066));
+        }
+        block(plugin, at, Material.GRAY_CONCRETE, new Vector3f(0, CEILING + 0.08f, -0.8f), new Vector3f(1.8f, 0.03f, 0.05f));
+        // The claw.
+        trolley = block(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.18f, 0.08f, 0.18f));
+        cable = block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(), new Vector3f(0.02f, 0.1f, 0.02f));
+        head = block(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.14f, 0.1f, 0.14f));
+        for (int i = 0; i < 4; i++) prongs[i] = block(plugin, at, Material.LIGHT_GRAY_CONCRETE, new Vector3f(), new Vector3f(0.03f, 0.2f, 0.03f));
+        clawX = CHUTE_X;
+        clawZ = CHUTE_Z;
+        clawY = CEILING - 0.2f;
+        open = true;
+        moveClaw(0);
+        // The start button on the front, and a panel to click.
+        block(plugin, at, Material.RED_CONCRETE, new Vector3f(0.55f, FLOOR - 0.12f, 0.21f), new Vector3f(0.16f, 0.16f, 0.06f));
+        clickable(plugin, at(w, 0.55f, FLOOR - 0.35f, 0.3f), 0.4f, 0.45f);
+        clickable(plugin, at(w, -0.3f, 0.1f, 0.3f), 0.6f, 0.7f);
+        board = text(plugin, at(w, 0, 2.4f, 0.22f), 0.5f);
+        board.setBillboard(Display.Billboard.FIXED);
+        board.setTransformation(item(new Vector3f(), 0.5f));
+        board.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        board.setShadowed(true);
+        prizes.clear();
+        for (int i = 0; i < PRIZES; i++) addPrize(plugin, at, false);
+        showIdle(plugin);
+    }
+
+    private void showIdle(LuckyArcadePlugin plugin) {
+        if (spawned()) board.text(MiniText.of(sign(plugin, "sign.crane.idle", "price", plugin.format(plugin.settings().crane().price()))));
+    }
+
+    /** Puts the claw at {@link #clawX}, {@link #clawY}, {@link #clawZ}, over {@code ticks}. */
+    private void moveClaw(int ticks) {
+        glide(trolley, box(new Vector3f(clawX, CEILING, clawZ), new Vector3f(0.18f, 0.08f, 0.18f), null, 0), ticks);
+        float len = CEILING - clawY;
+        glide(cable, box(new Vector3f(clawX, clawY + len / 2, clawZ), new Vector3f(0.02f, Math.max(0.01f, len), 0.02f), null, 0), ticks);
+        glide(head, box(new Vector3f(clawX, clawY, clawZ), new Vector3f(0.14f, 0.1f, 0.14f), null, 0), ticks);
+        float spread = open ? 0.11f : 0.055f;
+        float[][] off = {{spread, 0}, {-spread, 0}, {0, spread}, {0, -spread}};
+        for (int i = 0; i < 4; i++) {
+            glide(prongs[i], box(new Vector3f(clawX + off[i][0], clawY - 0.13f, clawZ + off[i][1]), new Vector3f(0.03f, 0.2f, 0.03f), null, 0), ticks);
+        }
+    }
+
+    private Transformation prizeAt(float x, float y, float z) {
+        return item(new Vector3f(x, y + PRIZE / 2, z), PRIZE);
+    }
+
+    private static ItemStack look(Prizes.CranePrize p) {
+        if (p.item() != null) return p.item().clone();
+        return new ItemStack(Material.PAPER);
+    }
+
+    /** A new prize at a free spot on the floor (falling in from the top when {@code drop}). */
+    private void addPrize(LuckyArcadePlugin plugin, Location at, boolean drop) {
+        Prizes.CranePrize p = plugin.prizes().pickCrane();
+        if (p == null) return;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        float x = 0, z = 0;
+        for (int tries = 0; tries < 40; tries++) {
+            x = (float) r.nextDouble(MIN_X + 0.1, MAX_X - 0.1);
+            z = (float) r.nextDouble(MIN_Z + 0.1, MAX_Z - 0.1);
+            if (inChute(x, z, 0.25f)) continue;
+            boolean clear = true;
+            for (Prize o : prizes) if (Math.hypot(o.x() - x, o.z() - z) < 0.34) clear = false;
+            if (clear) break;
+        }
+        ItemDisplay d = itemDisplay(plugin, at, look(p), prizeAt(x, drop ? CEILING - 0.4f : FLOOR, z));
+        d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
+        if (drop) {
+            float fx = x, fz = z;
+            later(plugin, () -> glide(d, prizeAt(fx, FLOOR, fz), 8), 2);
+        }
+        prizes.add(new Prize(p, d, x, z));
+    }
+
+    private static boolean inChute(float x, float z, float margin) {
+        return Math.abs(x - CHUTE_X) < CHUTE / 2 + margin && Math.abs(z - CHUTE_Z) < CHUTE / 2 + margin;
+    }
+
+    @Override
+    void use(LuckyArcadePlugin plugin, Player p, Entity part) {
+        start(plugin, p);
+    }
+
+    @Override
+    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
+        start(plugin, p);
+    }
+
+    private void start(LuckyArcadePlugin plugin, Player p) {
+        if (state != State.IDLE) {
+            if (!p.getUniqueId().equals(player)) plugin.lang().send(p, "busy", Lang.tag("name", playerName));
+            return;
+        }
+        Machine other = plugin.machines().playedBy(p);
+        if (other != null && other != this) {
+            plugin.lang().send(p, "already-playing");
+            return;
+        }
+        if (prizes.isEmpty()) {
+            plugin.lang().send(p, "crane.empty");
+            return;
+        }
+        if (p.isInsideVehicle()) p.leaveVehicle();
+        if (!plugin.charge(p, plugin.settings().crane().price())) return;
+        player = p.getUniqueId();
+        playerName = p.getName();
+        state = State.MOVING;
+        input = null;
+        go++;
+        endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
+        World w = p.getWorld();
+        // Sit in front of the case, looking in.
+        Location sit = at(w, 0, 0, 0.85f);
+        Vector3f in = new Vector3f(0, 0, -1).rotate(turn());
+        sit.setYaw((float) Math.toDegrees(Math.atan2(-in.x, in.z)));
+        sit.setPitch(25);
+        p.teleport(sit);
+        seat = w.spawn(sit, org.bukkit.entity.ItemDisplay.class, s -> {
+            plugin.tag(s, id);
+            s.setPersistent(false);
+        });
+        parts.add(seat);
+        seat.addPassenger(p);
+        plugin.lang().send(p, "crane.start", Lang.tag("seconds", plugin.settings().crane().seconds()));
+        w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.2f);
+        if (task != null) task.cancel();
+        task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(plugin), 1, 1);
+    }
+
+    /** The player's keys, from {@link Controls}. */
+    void input(LuckyArcadePlugin plugin, Player p, Input in) {
+        if (state != State.MOVING || !p.getUniqueId().equals(player)) return;
+        input = in;
+        if (in.isJump()) drop(plugin);
+    }
+
+    /** The player got off the seat (sneak): the claw comes down now. */
+    void leftSeat(LuckyArcadePlugin plugin, Player p) {
+        if (!p.getUniqueId().equals(player)) return;
+        if (state == State.MOVING) drop(plugin);
+    }
+
+    private void tick(LuckyArcadePlugin plugin) {
+        if (!spawned() || state != State.MOVING) {
+            if (task != null) task.cancel();
+            task = null;
+            return;
+        }
+        Player p = Bukkit.getPlayer(player);
+        if (p == null) {
+            drop(plugin);
+            return;
+        }
+        int now = Bukkit.getCurrentTick();
+        if (input != null) {
+            float dx = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
+            float dz = (input.isBackward() ? 1 : 0) - (input.isForward() ? 1 : 0);
+            if (dx != 0 || dz != 0) {
+                clawX = Math.max(MIN_X, Math.min(MAX_X, clawX + dx * SPEED));
+                clawZ = Math.max(MIN_Z, Math.min(MAX_Z, clawZ + dz * SPEED));
+                moveClaw(2);
+                if (now % 4 == 0) p.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
+            }
+        }
+        int left = Math.max(0, (endTick - now + 19) / 20);
+        if (now % 5 == 0) {
+            board.text(MiniText.of(sign(plugin, "sign.crane.playing", "seconds", left)));
+            p.sendActionBar(plugin.lang().get(p, "crane.bar", Lang.tag("seconds", left)));
+        }
+        if (now >= endTick) drop(plugin);
+    }
+
+    /** The claw comes down, closes, lifts, and carries what it holds to the chute. */
+    private void drop(LuckyArcadePlugin plugin) {
+        if (state != State.MOVING) return;
+        state = State.DROPPING;
+        if (task != null) task.cancel();
+        task = null;
+        int my = go;
+        World w = board.getWorld();
+        Settings.Crane s = plugin.settings().crane();
+        w.playSound(base(w), Sound.BLOCK_PISTON_EXTEND, 0.5f, 0.8f);
+        clawY = CLAW_LOW;
+        moveClaw(16);
+        later(plugin, () -> {
+            if (my != go) return;
+            open = false;
+            moveClaw(4);
+            w.playSound(at(w, clawX, FLOOR, clawZ), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.6f, 1.4f);
+        }, 17);
+        later(plugin, () -> {
+            if (my != go) return;
+            // The nearest prize under the claw, maybe.
+            Prize under = null;
+            double dist = Double.MAX_VALUE;
+            for (Prize p : prizes) {
+                double d = Math.hypot(p.x() - clawX, p.z() - clawZ);
+                if (d < dist) {
+                    dist = d;
+                    under = p;
+                }
+            }
+            Prize caught = under != null && ThreadLocalRandom.current().nextDouble() < Grip.catchChance(dist, s.radius(), s.strength()) ? under : null;
+            boolean slips = caught != null && ThreadLocalRandom.current().nextDouble() < s.dropChance();
+            clawY = CEILING - 0.2f;
+            moveClaw(16);
+            if (caught != null) glide(caught.display(), prizeAt(clawX, clawY - 0.45f, clawZ), 16);
+            if (slips) {
+                Prize fell = caught;
+                later(plugin, () -> {
+                    if (my != go) return;
+                    // Halfway up, it slips back to the floor.
+                    glide(fell.display(), prizeAt(fell.x(), FLOOR, fell.z()), 6);
+                    w.playSound(at(w, fell.x(), FLOOR, fell.z()), Sound.ENTITY_ITEM_FRAME_REMOVE_ITEM, 0.8f, 0.8f);
+                }, 8);
+            }
+            Prize carried = slips ? null : caught;
+            later(plugin, () -> carry(plugin, my, carried, slips), 17);
+        }, 22);
+    }
+
+    private void carry(LuckyArcadePlugin plugin, int my, Prize carried, boolean slipped) {
+        if (my != go || !spawned()) return;
+        float dist = (float) Math.hypot(CHUTE_X - clawX, CHUTE_Z - clawZ);
+        int ticks = Math.max(4, Math.round(dist / 0.05f));
+        clawX = CHUTE_X;
+        clawZ = CHUTE_Z;
+        moveClaw(ticks);
+        if (carried != null) glide(carried.display(), prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
+        later(plugin, () -> {
+            if (my != go || !spawned()) return;
+            open = true;
+            moveClaw(4);
+            World w = board.getWorld();
+            if (carried != null) {
+                glide(carried.display(), prizeAt(CHUTE_X, FLOOR - 0.5f, CHUTE_Z), 8);
+                later(plugin, () -> {
+                    carried.display().remove();
+                    parts.remove(carried.display());
+                }, 9);
+                prizes.remove(carried);
+                later(plugin, () -> {
+                    if (spawned()) addPrize(plugin, base(board.getWorld()), true);
+                }, 30);
+            }
+            settle(plugin, carried != null ? carried.prize() : null, slipped);
+            w.playSound(base(w), carried != null ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 1f);
+            if (carried != null) w.spawnParticle(Particle.HAPPY_VILLAGER, at(w, CHUTE_X, FLOOR + 0.3f, CHUTE_Z + 0.3f), 12, 0.2, 0.2, 0.2, 0);
+        }, ticks + 2);
+    }
+
+    /** The go is over: the prize if any, the player off the seat. */
+    private void settle(LuckyArcadePlugin plugin, Prizes.CranePrize won, boolean slipped) {
+        UUID who = player;
+        state = State.IDLE;
+        player = null;
+        if (seat != null) {
+            seat.eject();
+            seat.remove();
+            parts.remove(seat);
+            seat = null;
+        }
+        if (who != null) {
+            var off = Bukkit.getOfflinePlayer(who);
+            plugin.book().score(off, GAME, won != null ? 1 : 0);
+            Player p = off.getPlayer();
+            if (won != null) {
+                if (won.item() != null) {
+                    if (p != null) {
+                        LuckyArcadePlugin.give(p, won.item());
+                        plugin.lang().send(p, "crane.won", Lang.tag("prize", name(won.item())));
+                    }
+                } else {
+                    plugin.book().give(off, won.tickets());
+                    if (p != null) plugin.lang().send(p, "crane.won-tickets", Lang.tag("tickets", won.tickets()),
+                            Lang.tag("total", plugin.book().tickets(off)));
+                }
+            } else if (p != null) {
+                plugin.lang().send(p, slipped ? "crane.slipped" : "crane.missed");
+            }
+        }
+        if (spawned()) later(plugin, () -> {
+            if (state == State.IDLE) showIdle(plugin);
+        }, 40);
+        if (spawned()) board.text(MiniText.of(sign(plugin, won != null ? "sign.crane.won" : "sign.crane.missed")));
+    }
+
+    static Component name(ItemStack item) {
+        Component n = item.effectiveName();
+        return item.getAmount() > 1 ? n.append(Component.text(" ×" + item.getAmount())) : n;
+    }
+
+    /** A go cut short (the machine going away, the server stopping): nothing won, the player off the seat. */
+    @Override
+    void finish(LuckyArcadePlugin plugin) {
+        if (task != null) task.cancel();
+        task = null;
+        if (state == State.IDLE) return;
+        go++;
+        settle(plugin, null, false);
+    }
+
+    @Override
+    void quit(LuckyArcadePlugin plugin, Player p) {
+        if (p.getUniqueId().equals(player) && state == State.MOVING) drop(plugin);
+    }
+
+    @Override
+    boolean playing(Player p) {
+        return state != State.IDLE && p.getUniqueId().equals(player);
+    }
+
+    boolean isSeat(Entity e) {
+        return e != null && e.equals(seat);
+    }
+
+    @Override
+    protected void cleared() {
+        prizes.clear();
+        board = null;
+        seat = null;
+        trolley = cable = head = null;
+    }
+}

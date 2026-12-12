@@ -1,0 +1,262 @@
+package sh.aki.luckyarcade.paper;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.World;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+/** The machines placed in the world, kept in machines.yml; clicks on them go to the machine. */
+final class Machines implements Listener {
+    private final LuckyArcadePlugin plugin;
+    private final File file;
+    private final Map<UUID, Machine> machines = new LinkedHashMap<>();
+
+    Machines(LuckyArcadePlugin plugin) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "machines.yml");
+    }
+
+    void load() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        for (Map<?, ?> m : yaml.getMapList("machines")) {
+            try {
+                Machine t = create(String.valueOf(m.get("kind")), UUID.fromString(String.valueOf(m.get("id"))),
+                        String.valueOf(m.get("world")), ((Number) m.get("x")).intValue(), ((Number) m.get("y")).intValue(),
+                        ((Number) m.get("z")).intValue(), ((Number) m.get("facing")).intValue());
+                if (t == null) throw new IllegalArgumentException("unknown machine");
+                if (m.get("barriers") instanceof List<?> bs) {
+                    t.barriers = new ArrayList<>();
+                    for (Object o : bs) {
+                        List<?> xyz = (List<?>) o;
+                        t.barriers.add(new int[] {((Number) xyz.get(0)).intValue(), ((Number) xyz.get(1)).intValue(), ((Number) xyz.get(2)).intValue()});
+                    }
+                }
+                machines.put(t.id, t);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("Skipping a bad entry in machines.yml: " + m);
+            }
+        }
+        // Leftovers from a crash: parts are not saved with chunks, but be sure.
+        for (World w : Bukkit.getWorlds()) {
+            for (Entity e : w.getEntities()) if (Machine.isPart(plugin, e)) e.remove();
+        }
+        spawnLoaded();
+    }
+
+    static final java.util.List<String> KINDS = java.util.List.of("crane", "mole", "shooting", "counter");
+
+    private static Machine create(String kind, UUID id, String world, int x, int y, int z, int facing) {
+        return switch (kind) {
+            case "crane" -> new CraneMachine(id, world, x, y, z, facing);
+            case "mole" -> new MoleMachine(id, world, x, y, z, facing);
+            case "shooting" -> new ShootingGallery(id, world, x, y, z, facing);
+            case "counter" -> new PrizeCounter(id, world, x, y, z, facing);
+            default -> null;
+        };
+    }
+
+    void spawnLoaded() {
+        for (Machine t : machines.values()) {
+            World w = Bukkit.getWorld(t.world);
+            if (w != null && w.isChunkLoaded(t.x >> 4, t.z >> 4)) t.spawn(plugin);
+        }
+    }
+
+    private boolean saveQueued;
+
+    /** Saves at the end of the tick: many machines can change at once (their barriers, after a restart). */
+    void save() {
+        if (saveQueued) return;
+        saveQueued = true;
+        Bukkit.getScheduler().runTask(plugin, this::flush);
+    }
+
+    /** Saves now if a save is waiting. */
+    void flush() {
+        if (!saveQueued) return;
+        saveQueued = false;
+        saveNow();
+    }
+
+    private void saveNow() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Machine t : machines.values()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", t.id.toString());
+            m.put("kind", t.game());
+            m.put("world", t.world);
+            m.put("x", t.x);
+            m.put("y", t.y);
+            m.put("z", t.z);
+            m.put("facing", t.facing);
+            if (t.barriers != null) {
+                List<List<Integer>> bs = new ArrayList<>();
+                for (int[] o : t.barriers) bs.add(List.of(o[0], o[1], o[2]));
+                m.put("barriers", bs);
+            }
+            list.add(m);
+        }
+        yaml.set("machines", list);
+        try {
+            yaml.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not save machines.yml", e);
+        }
+    }
+
+    /** Puts a machine down, or returns null when it would overlap one already there. */
+    Machine place(String game, World w, int x, int y, int z, int facing) {
+        Machine t = create(game, UUID.randomUUID(), w.getName(), x, y, z, facing);
+        if (t == null) throw new IllegalArgumentException("unknown machine " + game);
+        if (overlaps(t, w)) return null;
+        machines.put(t.id, t);
+        save();
+        t.spawn(plugin);
+        return t;
+    }
+
+    /** Whether a new machine would stand in another's space: their barriers would get mixed up. */
+    private boolean overlaps(Machine t, World w) {
+        List<org.bukkit.block.Block> mine = t.footprint(w);
+        for (Machine o : machines.values()) {
+            if (!o.world.equals(t.world) || Math.abs(o.x - t.x) > 9 || Math.abs(o.z - t.z) > 9 || Math.abs(o.y - t.y) > 3) continue;
+            if (o.x == t.x && o.y == t.y && o.z == t.z) return true;
+            for (org.bukkit.block.Block b : mine) if (o.covers(b)) return true;
+            for (org.bukkit.block.Block b : o.footprint(w)) if (t.covers(b)) return true;
+        }
+        return false;
+    }
+
+    boolean remove(Machine t) {
+        if (machines.remove(t.id) == null) return false;
+        t.finish(plugin);
+        t.despawn();
+        World w = Bukkit.getWorld(t.world);
+        if (w != null) t.clearBarriers(w);
+        save();
+        return true;
+    }
+
+    Machine byPart(Entity e) {
+        String id = plugin.machineId(e);
+        if (id == null) return null;
+        try {
+            return machines.get(UUID.fromString(id));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /** Rebuilds every machine, for a reload. */
+    void respawn() {
+        for (Machine t : machines.values()) {
+            t.finish(plugin);
+            t.despawn();
+        }
+        spawnLoaded();
+    }
+
+    void forEachPart(java.util.function.Consumer<Entity> action) {
+        for (Machine t : machines.values()) {
+            for (Entity e : t.parts) if (e.isValid()) action.accept(e);
+        }
+    }
+
+    java.util.Collection<Machine> all() {
+        return java.util.Collections.unmodifiableCollection(machines.values());
+    }
+
+    /** The machine {@code p} is playing, if any. */
+    Machine playedBy(Player p) {
+        for (Machine m : machines.values()) if (m.playing(p)) return m;
+        return null;
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        for (Machine m : machines.values()) m.quit(plugin, e.getPlayer());
+    }
+
+    void shutdown() {
+        for (Machine t : machines.values()) {
+            t.finish(plugin);
+            t.despawn();
+        }
+    }
+
+    @EventHandler
+    public void onUse(PlayerInteractEntityEvent e) {
+        Machine t = byPart(e.getRightClicked());
+        if (t == null) return;
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        if (!p.hasPermission("luckyarcade.play")) {
+            plugin.lang().send(p, "no-permission");
+            return;
+        }
+        t.use(plugin, p, e.getRightClicked());
+    }
+
+    @EventHandler
+    public void onHit(PrePlayerAttackEntityEvent e) {
+        Machine t = byPart(e.getAttacked());
+        if (t == null) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        if (p.hasPermission("luckyarcade.play")) t.hit(plugin, p, e.getAttacked());
+    }
+
+    /** Clicking at a machine must not break the ground under it or its barriers, nor build into it. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (covered(e.getBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (covered(e.getBlock())) e.setCancelled(true);
+    }
+
+    private boolean covered(org.bukkit.block.Block b) {
+        for (Machine t : machines.values()) if (t.covers(b)) return true;
+        return false;
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent e) {
+        Chunk c = e.getChunk();
+        for (Machine t : machines.values()) {
+            if (t.inChunk(c.getWorld(), c.getX(), c.getZ())) t.spawn(plugin);
+        }
+    }
+
+    @EventHandler
+    public void onChunkUnload(ChunkUnloadEvent e) {
+        Chunk c = e.getChunk();
+        for (Machine t : machines.values()) {
+            if (t.inChunk(c.getWorld(), c.getX(), c.getZ())) {
+                t.finish(plugin);
+                t.despawn();
+            }
+        }
+    }
+}

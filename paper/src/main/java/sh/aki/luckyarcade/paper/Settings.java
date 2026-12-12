@@ -1,0 +1,47 @@
+package sh.aki.luckyarcade.paper;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+/** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
+record Settings(String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting) {
+    record Crane(long price, int seconds, double strength, double dropChance, double radius) {}
+
+    record Mole(long price, int seconds, double ticketsPerPoint) {}
+
+    record Shooting(long price, int seconds, int shots, double ticketsPerPoint) {}
+
+    static Settings read(FileConfiguration c) {
+        String language = c.getString("language", "auto");
+        if (!language.equals("en") && !language.equals("ja")) language = "auto";
+        ConfigurationSection g = section(c, "games.crane");
+        Crane crane = new Crane(price(g, 500), seconds(g, 20), unit(g, "strength", 0.6), unit(g, "drop-chance", 0.25),
+                Math.max(0.05, Math.min(0.6, g.getDouble("radius", 0.35))));
+        g = section(c, "games.mole");
+        Mole mole = new Mole(price(g, 100), seconds(g, 30), perPoint(g));
+        g = section(c, "games.shooting");
+        Shooting shooting = new Shooting(price(g, 100), seconds(g, 30), Math.max(1, Math.min(99, g.getInt("shots", 15))), perPoint(g));
+        return new Settings(language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting);
+    }
+
+    private static ConfigurationSection section(FileConfiguration c, String path) {
+        ConfigurationSection s = c.getConfigurationSection(path);
+        return s != null ? s : c.createSection(path);
+    }
+
+    private static long price(ConfigurationSection s, long def) {
+        return Math.max(0, s.getLong("price", def));
+    }
+
+    private static int seconds(ConfigurationSection s, int def) {
+        return Math.max(5, Math.min(300, s.getInt("seconds", def)));
+    }
+
+    private static double unit(ConfigurationSection s, String key, double def) {
+        return Math.max(0, Math.min(1, s.getDouble(key, def)));
+    }
+
+    private static double perPoint(ConfigurationSection s) {
+        return Math.max(0, s.getDouble("tickets-per-point", 1));
+    }
+}

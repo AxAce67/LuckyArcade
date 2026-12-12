@@ -1,0 +1,22 @@
+name: LuckyArcade
+version: '${version}'
+main: sh.aki.luckyarcade.paper.LuckyArcadePlugin
+api-version: '1.21.8'
+description: Arcade machines in the world (crane game, whack-a-mole, shooting gallery) and a prize counter.
+authors: [AxAce67]
+website: https://github.com/AxAce67/LuckyArcade
+# Money comes through Vault: Vault or VaultUnlocked, with an economy plugin such as Ballast Economy.
+softdepend: [Vault, VaultUnlocked, BallastEconomy, PlaceholderAPI]
+
+commands:
+  arcade:
+    description: The arcade.
+    usage: /arcade [tickets|prizes|top|odds|place|remove|prize|reload]
+
+permissions:
+  luckyarcade.play:
+    description: Play the machines, trade tickets for prizes and see high scores.
+    default: true
+  luckyarcade.admin:
+    description: Place and remove machines, set the prizes, change tickets and reload the settings.
+    default: op

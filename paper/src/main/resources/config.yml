@@ -1,0 +1,34 @@
+# Lucky Arcade settings. After a change: /arcade reload
+
+# Language of what everyone sees at once (signs on the machines): auto (the server's), en or ja.
+# Chat and menus follow each player's own game language unless this is en or ja.
+language: auto
+
+# Whether /arcade prizes opens the prizes from anywhere. false: only at a prize counter (/arcade place counter).
+prizes-anywhere: true
+
+# Prizes are in prizes.yml: add them in game with /arcade prize add <tickets> and /arcade prize crane <weight>.
+
+games:
+  crane:
+    # Money for one go.
+    price: 500
+    # Time to move the claw before it comes down by itself.
+    seconds: 20
+    # Chance to close on a prize right under the claw (0 to 1); less the further it is from the middle.
+    strength: 0.6
+    # Chance to drop a caught prize on the way to the chute.
+    drop-chance: 0.25
+    # How far from the middle of the claw (blocks) it can still catch a prize.
+    radius: 0.35
+  mole:
+    price: 100
+    seconds: 30
+    # Tickets for each point. A mole is 1 point, a golden one 3.
+    tickets-per-point: 1
+  shooting:
+    price: 100
+    seconds: 30
+    shots: 15
+    # Tickets for each point. Targets are 1, 2 or 3 points by row, a golden one 5.
+    tickets-per-point: 1
