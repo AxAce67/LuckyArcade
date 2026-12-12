@@ -103,6 +103,8 @@ final class CraneMachine extends Machine {
     /** When the hold going on began; whether the claw has moved in this step; (taps are told about once each). */
     private int holdStart;
     private boolean moved;
+    /** The tick of the press that paid for this go. */
+    private int startTick;
     /** The buttons' tops: models from the pack, and plain blocks; they light up and go in when pressed. */
     private ItemDisplay cap1, cap2;
     private BlockDisplay plainButton1, plainButton2;
@@ -387,9 +389,16 @@ final class CraneMachine extends Machine {
         return held > holdStart && now - held <= PER_PRESS;
     }
 
+    /** Whether the player has been told once to hold the buttons (kept with the player, so only ever once). */
+    private static boolean told(LuckyArcadePlugin plugin, Player p) {
+        return p == null || p.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(plugin, "crane-hold-told"));
+    }
+
     /** A tap on button 1 with no hold: it's not over, say to keep the button held down. */
     private void tapped(LuckyArcadePlugin plugin, Player p) {
         if (p == null) return;
+        p.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(plugin, "crane-hold-told"),
+                org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         p.showTitle(net.kyori.adventure.title.Title.title(plugin.lang().get(p, "crane.hold.title"), plugin.lang().get(p, "crane.hold.sub"),
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(100), java.time.Duration.ofMillis(1400), java.time.Duration.ofMillis(300))));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.6f);
@@ -409,7 +418,7 @@ final class CraneMachine extends Machine {
         player = p.getUniqueId();
         playerName = p.getName();
         state = State.RIGHT;
-        holdStart = held = Bukkit.getCurrentTick();
+        startTick = holdStart = held = Bukkit.getCurrentTick();
         auto = false;
         moved = false;
         go++;
@@ -451,7 +460,15 @@ final class CraneMachine extends Machine {
                         stop(plugin, seconds);
                         break;
                     }
-                    if (now - held == TAP_WAIT + 1) tapped(plugin, p);
+                    if (now - held == TAP_WAIT + 1) {
+                        // A tap. The first time ever, explain holding. After that it stops the claw where it is,
+                        // as on 2; but not the press that paid, so one can pay with a click and then hold.
+                        if (!told(plugin, p)) tapped(plugin, p);
+                        else if (held != startTick) {
+                            stop(plugin, seconds);
+                            break;
+                        }
+                    }
                 }
                 if (moving(now)) {
                     clawX = Math.min(MAX_X, clawX + SPEED);
