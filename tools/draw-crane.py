@@ -380,7 +380,8 @@ def cabinet():
           faces={"south": (front, front_uv), "east": (side, side_uv), "west": (side, side_uv)})
     m.box(-HALF + 0.02, 0, BACK + 0.02, HALF - 0.02, 0.05, FRONT + 0.03, dark)
     # A white band round the top of the cabinet, under the glass.
-    m.box(-HALF - 0.01, FLOOR - 0.04, BACK - 0.01, HALF + 0.01, FLOOR + 0.02, FRONT + 0.06, white)
+    # (Below the case floor, so the felt, the chute's hole and the claw's mark on it show.)
+    m.box(-HALF - 0.01, FLOOR - 0.06, BACK - 0.01, HALF + 0.01, FLOOR - 0.002, FRONT + 0.06, white)
     # The control deck sticking out in front, its two dome buttons on top.
     m.box(-0.62, FLOOR - 0.16, FRONT + 0.05, 0.62, FLOOR - 0.02, DECK_FRONT, dark, faces={"up": (deck, deck_uv)})
     m.box(-0.63, FLOOR - 0.18, DECK_FRONT - 0.01, 0.63, FLOOR - 0.01, DECK_FRONT + 0.01, steel)

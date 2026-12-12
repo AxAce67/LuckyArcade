@@ -41,7 +41,10 @@ final class CraneMachine extends Machine {
     private static final float CHUTE_X = -0.55f, CHUTE_Z = -0.27f, CHUTE = 0.4f;
     /** The two buttons on the front, left and right of the middle. */
     private static final float BUTTON_1 = -0.2f, BUTTON_2 = 0.2f;
-    private static final float SPEED = 0.04f;
+    /** Blocks a tick: about half a block a second. */
+    private static final float SPEED = 0.025f;
+    /** The claw's new place is sent every STEP ticks and glides there in STEP ticks, so it moves at an even pace. */
+    private static final int STEP = 3;
     private static final int PRIZES = 7;
     private static final float PRIZE = 0.38f;
     private static final float CLAW_LOW = FLOOR + 0.3f;
@@ -182,7 +185,7 @@ final class CraneMachine extends Machine {
         float len = CEILING - clawY;
         glide(cable, box(new Vector3f(clawX, clawY + len / 2, clawZ), new Vector3f(0.02f, Math.max(0.01f, len), 0.02f), null, 0), ticks);
         glide(head, box(new Vector3f(clawX, clawY, clawZ), new Vector3f(0.14f, 0.1f, 0.14f), null, 0), ticks);
-        glide(shadow, box(new Vector3f(clawX, FLOOR + 0.016f, clawZ), new Vector3f(0.16f, 0.004f, 0.16f), null, 0), ticks);
+        glide(shadow, box(new Vector3f(clawX, FLOOR + 0.025f, clawZ), new Vector3f(0.16f, 0.004f, 0.16f), null, 0), ticks);
         glide(bridge, modelAt(new Vector3f(0, CEILING + 0.09f, clawZ), 1, new Quaternionf()), ticks);
         glide(packTrolley, modelAt(new Vector3f(clawX, CEILING + 0.07f, clawZ), 1, new Quaternionf()), ticks);
         glide(packHead, modelAt(new Vector3f(clawX, clawY, clawZ), 1, new Quaternionf()), ticks);
@@ -247,6 +250,24 @@ final class CraneMachine extends Machine {
         if (state != State.IDLE) press(plugin, p, part);
     }
 
+    /** From above, a click on a button lands on the barrier round the case: find the button from the eye. */
+    @Override
+    void clickBlock(LuckyArcadePlugin plugin, Player p) {
+        double[][] eye = eyeInFrame(p);
+        Entity best = null;
+        double nearest = 4.5;
+        for (Object[] b : new Object[][] {{BUTTON_1, button1}, {BUTTON_2, button2}}) {
+            // The button and the half of the deck round it.
+            double along = sh.aki.luckyarcade.core.Aim.hit(eye[0], eye[1], new double[] {(float) b[0], FLOOR - 0.05, 0.3},
+                    new double[] {0.19, 0.12, 0.14});
+            if (along >= 0 && along < nearest) {
+                nearest = along;
+                best = (Entity) b[1];
+            }
+        }
+        if (best != null) press(plugin, p, best);
+    }
+
     /**
      * A press of a button. Holding right-click on it sends one every four ticks, so the claw moves while presses keep
      * coming and stops when they don't: as on a real machine, it moves while the button is held.
@@ -304,6 +325,7 @@ final class CraneMachine extends Machine {
     /** Button 1 let go (or the claw at the right end): wait for button 2. */
     private void stop(LuckyArcadePlugin plugin, int seconds) {
         state = State.WAIT;
+        moveClaw(STEP);
         endTick = Bukkit.getCurrentTick() + seconds * 20;
         World w = board.getWorld();
         w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_OFF, 0.8f, 1.2f);
@@ -328,7 +350,7 @@ final class CraneMachine extends Machine {
                     break;
                 }
                 clawX = Math.min(MAX_X, clawX + SPEED);
-                moveClaw(2);
+                if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawX >= MAX_X) stop(plugin, seconds);
             }
@@ -338,7 +360,7 @@ final class CraneMachine extends Machine {
                     break;
                 }
                 clawZ = Math.max(MIN_Z, clawZ - SPEED);
-                moveClaw(2);
+                if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
                 if (clawZ <= MIN_Z) drop(plugin);
             }

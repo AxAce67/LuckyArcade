@@ -231,6 +231,19 @@ final class Machines implements Listener {
         if (covered(e.getBlock())) e.setCancelled(true);
     }
 
+    @EventHandler
+    public void onClickBlock(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND) return;
+        org.bukkit.block.Block b = e.getClickedBlock();
+        if (b == null || b.getType() != org.bukkit.Material.BARRIER) return;
+        for (Machine t : machines.values()) {
+            if (!t.covers(b)) continue;
+            e.setCancelled(true);
+            if (e.getPlayer().hasPermission("luckyarcade.play")) t.clickBlock(plugin, e.getPlayer());
+            return;
+        }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
         if (covered(e.getBlock())) e.setCancelled(true);

@@ -222,6 +222,23 @@ abstract class Machine {
         return base(w).add(v.x, v.y, v.z);
     }
 
+    /**
+     * A right-click on one of this machine's barrier blocks. Clicks aimed at a part from above land on the barrier
+     * the part stands in, so a machine can work out from the eye what was meant.
+     */
+    void clickBlock(LuckyArcadePlugin plugin, Player p) {}
+
+    /** The player's eye and look, in this machine's frame: {eye x, y, z} and {look x, y, z}. */
+    double[][] eyeInFrame(Player p) {
+        Location eye = p.getEyeLocation();
+        Location b = base(eye.getWorld());
+        Quaternionf back = turn().conjugate();
+        Vector3f o = new Vector3f((float) (eye.getX() - b.getX()), (float) (eye.getY() - b.getY()), (float) (eye.getZ() - b.getZ())).rotate(back);
+        org.bukkit.util.Vector dv = eye.getDirection();
+        Vector3f d = new Vector3f((float) dv.getX(), (float) dv.getY(), (float) dv.getZ()).rotate(back);
+        return new double[][] {{o.x, o.y, o.z}, {d.x, d.y, d.z}};
+    }
+
     Quaternionf turn() {
         // Facing 0 keeps the front on +z; each 90 degrees turns the front clockwise seen from above (south, west, north, east).
         return new Quaternionf().rotationY((float) Math.toRadians(-facing));
