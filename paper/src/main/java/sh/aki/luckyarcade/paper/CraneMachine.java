@@ -104,6 +104,7 @@ final class CraneMachine extends Machine {
     private static final int HOLD_GAP = 6;
     /** A mark on the floor right under the claw, so the player sees where it will come down. */
     private BlockDisplay shadow;
+    private ItemDisplay mark;
     /** When the current step goes on by itself if no button is pressed. */
     private int endTick;
     private BukkitTask task;
@@ -165,7 +166,9 @@ final class CraneMachine extends Machine {
         trolley = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.18f, 0.08f, 0.18f));
         cable = block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(), new Vector3f(0.02f, 0.1f, 0.02f));
         head = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.14f, 0.1f, 0.14f));
-        shadow = block(plugin, at, Material.BLACK_STAINED_GLASS, new Vector3f(), new Vector3f(0.16f, 0.004f, 0.16f));
+        // The mark under the claw: a target ring from the pack, a plain dark square without it.
+        shadow = plain(plugin, at, Material.GRAY_CONCRETE, new Vector3f(), new Vector3f(0.12f, 0.004f, 0.12f));
+        mark = model(plugin, at, "crane_mark", new Vector3f(), 1, new Quaternionf());
         for (int i = 0; i < 4; i++) prongs[i] = plain(plugin, at, Material.LIGHT_GRAY_CONCRETE, new Vector3f(), new Vector3f(0.03f, 0.2f, 0.03f));
         clawX = CHUTE_X;
         clawZ = CHUTE_Z;
@@ -212,7 +215,8 @@ final class CraneMachine extends Machine {
         float len = CEILING - clawY;
         glide(cable, box(new Vector3f(clawX, clawY + len / 2, clawZ), new Vector3f(0.02f, Math.max(0.01f, len), 0.02f), null, 0), ticks);
         glide(head, box(new Vector3f(clawX, clawY, clawZ), new Vector3f(0.14f, 0.1f, 0.14f), null, 0), ticks);
-        glide(shadow, box(new Vector3f(clawX, FLOOR + 0.025f, clawZ), new Vector3f(0.16f, 0.004f, 0.16f), null, 0), ticks);
+        glide(shadow, box(new Vector3f(clawX, FLOOR + 0.025f, clawZ), new Vector3f(0.12f, 0.004f, 0.12f), null, 0), ticks);
+        glide(mark, modelAt(new Vector3f(clawX, FLOOR + 0.02f, clawZ), 1, new Quaternionf()), ticks);
         glide(bridge, modelAt(new Vector3f(0, CEILING + 0.09f, clawZ), 1, new Quaternionf()), ticks);
         glide(packTrolley, modelAt(new Vector3f(clawX, CEILING + 0.07f, clawZ), 1, new Quaternionf()), ticks);
         glide(packHead, modelAt(new Vector3f(clawX, clawY, clawZ), 1, new Quaternionf()), ticks);
@@ -634,7 +638,7 @@ final class CraneMachine extends Machine {
         prizes.clear();
         board = null;
         trolley = cable = head = shadow = null;
-        bridge = packTrolley = packHead = null;
+        bridge = packTrolley = packHead = mark = null;
         java.util.Arrays.fill(arms, null);
         button1 = button2 = null;
     }

@@ -1,0 +1,1 @@
+{"textures":{"mark":"luckyarcade:item/crane_mark","particle":"luckyarcade:item/crane_mark"},"display":{"fixed":{"rotation":[0,180,0],"translation":[0,0,0],"scale":[1,1,1]}},"elements":[{"from":[6.4,8.0,6.4],"to":[9.6,8.032,9.6],"faces":{"up":{"uv":[0,0,16,16],"texture":"#mark"}}}]}

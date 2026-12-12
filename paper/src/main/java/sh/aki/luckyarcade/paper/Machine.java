@@ -272,9 +272,17 @@ abstract class Machine {
     /** Moves a display smoothly to {@code to} over {@code ticks} (shown by the client between the two states). */
     protected static void glide(Display d, Transformation to, int ticks) {
         if (d == null || !d.isValid()) return;
+        // Nothing to move: leave it. Restarting the glide with the same place would make the client play its last
+        // move over again, from where that one began.
+        if (same(d.getTransformation(), to)) return;
         d.setInterpolationDelay(0);
         d.setInterpolationDuration(ticks);
         d.setTransformation(to);
+    }
+
+    private static boolean same(Transformation a, Transformation b) {
+        return a.getTranslation().equals(b.getTranslation(), 1e-5f) && a.getScale().equals(b.getScale(), 1e-5f)
+                && a.getLeftRotation().equals(b.getLeftRotation(), 1e-5f) && a.getRightRotation().equals(b.getRightRotation(), 1e-5f);
     }
 
     protected void prepare(LuckyArcadePlugin plugin, Display d) {

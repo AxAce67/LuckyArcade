@@ -469,6 +469,21 @@ def arm():
     m.save("crane_arm")
 
 
+def mark():
+    """The mark on the floor under the claw: a red ring with a cross, the rest see-through (no half-clear pixels)."""
+    s = 64
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    red = (235, 40, 70, 255)
+    d.ellipse([4, 4, s - 5, s - 5], outline=red, width=5)
+    d.rectangle([s // 2 - 2, 14, s // 2 + 1, s - 15], fill=red)
+    d.rectangle([14, s // 2 - 2, s - 15, s // 2 + 1], fill=red)
+    m = Model(16)
+    k = m.t("mark", tex("crane_mark", img, clear=True))
+    m.box(-0.1, 0, -0.1, 0.1, 0.002, 0.1, k, skip=("north", "south", "east", "west", "down"))
+    m.save("crane_mark")
+
+
 if __name__ == "__main__":
     os.makedirs(MODELS, exist_ok=True)
     os.makedirs(TEXTURES, exist_ok=True)
@@ -477,4 +492,5 @@ if __name__ == "__main__":
     trolley()
     head()
     arm()
+    mark()
     print("crane models written")
