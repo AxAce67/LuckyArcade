@@ -21,6 +21,7 @@ import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import sh.aki.luckyarcade.core.Grip;
 
@@ -53,6 +54,12 @@ final class CraneMachine extends Machine {
     private final List<Prize> prizes = new ArrayList<>();
     private BlockDisplay trolley, cable, head;
     private final BlockDisplay[] prongs = new BlockDisplay[4];
+    /** The same claw from the pack's models: the bar across, the trolley, the hub and its arms. */
+    private ItemDisplay bridge, packTrolley, packHead;
+    private static final int ARMS = 3;
+    private final ItemDisplay[] arms = new ItemDisplay[ARMS];
+    /** Middle of the cabinet model in z (as CAB_Z in tools/draw-crane.py). */
+    private static final float CAB_Z = -0.675f;
     private TextDisplay board;
     private State state = State.IDLE;
     private UUID player;
@@ -94,52 +101,59 @@ final class CraneMachine extends Machine {
 
     @Override
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
-        // Cabinet, the floor of the case, the glass, the roof with lights, the chute.
-        block(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, FLOOR / 2, -0.8f), new Vector3f(1.9f, FLOOR, 1.95f));
-        block(plugin, at, Material.WHITE_CONCRETE, new Vector3f(0, FLOOR / 2, 0.18f), new Vector3f(1.7f, 0.5f, 0.02f));
-        block(plugin, at, Material.LIGHT_BLUE_WOOL, new Vector3f(0, FLOOR + 0.005f, -0.8f), new Vector3f(1.8f, 0.01f, 1.85f));
-        block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(CHUTE_X, FLOOR + 0.012f, CHUTE_Z), new Vector3f(CHUTE, 0.01f, CHUTE));
-        block(plugin, at, Material.GLASS, new Vector3f(CHUTE_X - CHUTE / 2, FLOOR + 0.1f, CHUTE_Z), new Vector3f(0.02f, 0.2f, CHUTE));
-        block(plugin, at, Material.GLASS, new Vector3f(CHUTE_X, FLOOR + 0.1f, CHUTE_Z - CHUTE / 2), new Vector3f(CHUTE, 0.2f, 0.02f));
+        // With the pack: the cabinet as one model (drawn by tools/draw-crane.py), shown at twice its size.
+        model(plugin, at, "crane_cabinet", new Vector3f(0, 1, CAB_Z), 2, new Quaternionf());
+        bridge = model(plugin, at, "crane_bridge", new Vector3f(), 1, new Quaternionf());
+        packTrolley = model(plugin, at, "crane_trolley", new Vector3f(), 1, new Quaternionf());
+        packHead = model(plugin, at, "crane_head", new Vector3f(), 1, new Quaternionf());
+        for (int i = 0; i < ARMS; i++) arms[i] = model(plugin, at, "crane_arm", new Vector3f(), 1, new Quaternionf());
+        // Without it, the same from plain blocks. Cabinet, the floor of the case, the glass, the roof with lights, the chute.
+        plain(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, FLOOR / 2, -0.8f), new Vector3f(1.9f, FLOOR, 1.95f));
+        plain(plugin, at, Material.WHITE_CONCRETE, new Vector3f(0, FLOOR / 2, 0.18f), new Vector3f(1.7f, 0.5f, 0.02f));
+        plain(plugin, at, Material.LIGHT_BLUE_WOOL, new Vector3f(0, FLOOR + 0.005f, -0.8f), new Vector3f(1.8f, 0.01f, 1.85f));
+        plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(CHUTE_X, FLOOR + 0.012f, CHUTE_Z), new Vector3f(CHUTE, 0.01f, CHUTE));
+        plain(plugin, at, Material.GLASS, new Vector3f(CHUTE_X - CHUTE / 2, FLOOR + 0.1f, CHUTE_Z), new Vector3f(0.02f, 0.2f, CHUTE));
+        plain(plugin, at, Material.GLASS, new Vector3f(CHUTE_X, FLOOR + 0.1f, CHUTE_Z - CHUTE / 2), new Vector3f(CHUTE, 0.2f, 0.02f));
         float glassH = 2.25f - FLOOR;
         float gy = FLOOR + glassH / 2;
-        block(plugin, at, Material.GLASS, new Vector3f(0, gy, 0.15f), new Vector3f(1.9f, glassH, 0.02f));
-        block(plugin, at, Material.GLASS, new Vector3f(0, gy, -1.75f), new Vector3f(1.9f, glassH, 0.02f));
-        block(plugin, at, Material.GLASS, new Vector3f(-0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
-        block(plugin, at, Material.GLASS, new Vector3f(0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
+        plain(plugin, at, Material.GLASS, new Vector3f(0, gy, 0.15f), new Vector3f(1.9f, glassH, 0.02f));
+        plain(plugin, at, Material.GLASS, new Vector3f(0, gy, -1.75f), new Vector3f(1.9f, glassH, 0.02f));
+        plain(plugin, at, Material.GLASS, new Vector3f(-0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
+        plain(plugin, at, Material.GLASS, new Vector3f(0.95f, gy, -0.8f), new Vector3f(0.02f, glassH, 1.9f));
         for (float[] c : new float[][] {{-0.95f, 0.15f}, {0.95f, 0.15f}, {-0.95f, -1.75f}, {0.95f, -1.75f}}) {
-            block(plugin, at, Material.WHITE_CONCRETE, new Vector3f(c[0], gy, c[1]), new Vector3f(0.06f, glassH, 0.06f));
+            plain(plugin, at, Material.WHITE_CONCRETE, new Vector3f(c[0], gy, c[1]), new Vector3f(0.06f, glassH, 0.06f));
         }
-        block(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, 2.4f, -0.8f), new Vector3f(1.96f, 0.3f, 2.0f));
+        plain(plugin, at, Material.PINK_CONCRETE, new Vector3f(0, 2.4f, -0.8f), new Vector3f(1.96f, 0.3f, 2.0f));
         for (int i = 0; i < 7; i++) {
-            BlockDisplay bulb = block(plugin, at, i % 2 == 0 ? Material.YELLOW_CONCRETE : Material.WHITE_CONCRETE,
+            BlockDisplay bulb = plain(plugin, at, i % 2 == 0 ? Material.YELLOW_CONCRETE : Material.WHITE_CONCRETE,
                     new Vector3f(-0.84f + i * 0.28f, 2.4f, 0.205f), new Vector3f(0.08f, 0.08f, 0.02f));
             bulb.setGlowing(i % 2 == 0);
             bulb.setGlowColorOverride(Color.fromRGB(0xffe066));
         }
-        block(plugin, at, Material.GRAY_CONCRETE, new Vector3f(0, CEILING + 0.08f, -0.8f), new Vector3f(1.8f, 0.03f, 0.05f));
+        plain(plugin, at, Material.GRAY_CONCRETE, new Vector3f(0, CEILING + 0.08f, -0.8f), new Vector3f(1.8f, 0.03f, 0.05f));
         // The claw.
-        trolley = block(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.18f, 0.08f, 0.18f));
+        trolley = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.18f, 0.08f, 0.18f));
         cable = block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(), new Vector3f(0.02f, 0.1f, 0.02f));
-        head = block(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.14f, 0.1f, 0.14f));
+        head = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(), new Vector3f(0.14f, 0.1f, 0.14f));
         shadow = block(plugin, at, Material.BLACK_STAINED_GLASS, new Vector3f(), new Vector3f(0.16f, 0.004f, 0.16f));
-        for (int i = 0; i < 4; i++) prongs[i] = block(plugin, at, Material.LIGHT_GRAY_CONCRETE, new Vector3f(), new Vector3f(0.03f, 0.2f, 0.03f));
+        for (int i = 0; i < 4; i++) prongs[i] = plain(plugin, at, Material.LIGHT_GRAY_CONCRETE, new Vector3f(), new Vector3f(0.03f, 0.2f, 0.03f));
         clawX = CHUTE_X;
         clawZ = CHUTE_Z;
         clawY = CEILING - 0.2f;
         open = true;
         moveClaw(0);
         // The two buttons on a panel, with what they do printed over them.
-        block(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, FLOOR - 0.12f, 0.2f), new Vector3f(0.7f, 0.26f, 0.04f));
-        block(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(BUTTON_1, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
-        block(plugin, at, Material.ORANGE_CONCRETE, new Vector3f(BUTTON_2, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
+        plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, FLOOR - 0.12f, 0.2f), new Vector3f(0.7f, 0.26f, 0.04f));
+        plain(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(BUTTON_1, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
+        plain(plugin, at, Material.ORANGE_CONCRETE, new Vector3f(BUTTON_2, FLOOR - 0.15f, 0.23f), new Vector3f(0.18f, 0.18f, 0.05f));
         label(plugin, w, BUTTON_1, "<aqua><b>1 →");
         label(plugin, w, BUTTON_2, "<gold><b>2 ↑");
         // In front of the glass, out of the barrier the case stands in, so clicks reach them.
         // Big enough to hit without aiming: each takes its half of the panel.
         button1 = clickable(plugin, at(w, BUTTON_1, FLOOR - 0.5f, 0.45f), 0.4f, 0.65f);
         button2 = clickable(plugin, at(w, BUTTON_2, FLOOR - 0.5f, 0.45f), 0.4f, 0.65f);
-        board = text(plugin, at(w, 0, 2.4f, 0.22f), 0.5f);
+        // In front of the sign on the roof (the model's sign box comes out to z 0.25).
+        board = text(plugin, at(w, 0, 2.4f, 0.27f), 0.5f);
         board.setBillboard(Display.Billboard.FIXED);
         board.setTransformation(item(new Vector3f(), 0.5f));
         board.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
@@ -155,6 +169,7 @@ final class CraneMachine extends Machine {
         t.setTransformation(item(new Vector3f(), 0.35f));
         t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         t.text(MiniText.of(mini));
+        plugin.looks().plainOnly(t);
     }
 
     private void showIdle(LuckyArcadePlugin plugin) {
@@ -168,6 +183,16 @@ final class CraneMachine extends Machine {
         glide(cable, box(new Vector3f(clawX, clawY + len / 2, clawZ), new Vector3f(0.02f, Math.max(0.01f, len), 0.02f), null, 0), ticks);
         glide(head, box(new Vector3f(clawX, clawY, clawZ), new Vector3f(0.14f, 0.1f, 0.14f), null, 0), ticks);
         glide(shadow, box(new Vector3f(clawX, FLOOR + 0.016f, clawZ), new Vector3f(0.16f, 0.004f, 0.16f), null, 0), ticks);
+        glide(bridge, modelAt(new Vector3f(0, CEILING + 0.09f, clawZ), 1, new Quaternionf()), ticks);
+        glide(packTrolley, modelAt(new Vector3f(clawX, CEILING + 0.07f, clawZ), 1, new Quaternionf()), ticks);
+        glide(packHead, modelAt(new Vector3f(clawX, clawY, clawZ), 1, new Quaternionf()), ticks);
+        // Each arm hangs from the hub's rim and swings out from it; open, the tips spread wide.
+        float tilt = (float) Math.toRadians(open ? 38 : 6);
+        for (int i = 0; i < ARMS; i++) {
+            float a = (float) (i * 2 * Math.PI / ARMS);
+            Vector3f hinge = new Vector3f(clawX + 0.07f * (float) Math.sin(a), clawY - 0.06f, clawZ + 0.07f * (float) Math.cos(a));
+            glide(arms[i], modelAt(hinge, 1, new Quaternionf().rotationY(a).rotateX(-tilt)), ticks);
+        }
         float spread = open ? 0.11f : 0.055f;
         float[][] off = {{spread, 0}, {-spread, 0}, {0, spread}, {0, -spread}};
         for (int i = 0; i < 4; i++) {
@@ -471,6 +496,8 @@ final class CraneMachine extends Machine {
         prizes.clear();
         board = null;
         trolley = cable = head = shadow = null;
+        bridge = packTrolley = packHead = null;
+        java.util.Arrays.fill(arms, null);
         button1 = button2 = null;
     }
 }

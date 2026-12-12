@@ -30,6 +30,8 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     private Prizes prizes;
     private Machines machines;
     private NamespacedKey machineKey;
+    private Looks looks;
+    private Pack pack;
 
     @Override
     public void onEnable() {
@@ -43,6 +45,16 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         prizes.load();
         findMoney();
 
+        pack = new Pack(this, getFile());
+        try {
+            pack.unpackDefaults();
+            pack.build();
+            pack.startServer(settings.pack());
+        } catch (java.io.IOException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "Could not prepare the resource pack", e);
+        }
+        looks = new Looks(this);
+
         machines = new Machines(this);
         machines.load();
 
@@ -50,6 +62,8 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(machines, this);
         getServer().getPluginManager().registerEvents(new Controls(this), this);
+        getServer().getPluginManager().registerEvents(looks, this);
+        getServer().getPluginManager().registerEvents(pack, this);
         ArcadeCommand command = new ArcadeCommand(this);
         var cmd = getCommand("arcade");
         if (cmd != null) {
@@ -72,6 +86,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
             machines.flush();
         }
         if (book != null) book.save();
+        if (pack != null) pack.stopServer();
     }
 
     private void findMoney() {
@@ -96,7 +111,24 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         settings = Settings.read(getConfig());
         lang.server(settings.language());
         prizes.load();
+        try {
+            if (pack.build()) pack.sendAll();
+            pack.startServer(settings.pack());
+        } catch (java.io.IOException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "Could not rebuild the resource pack", e);
+        }
         machines.respawn();
+    }
+
+    Looks looks() {
+        return looks;
+    }
+
+    /** An item that shows the model luckyarcade:{@code name} from the pack. */
+    org.bukkit.inventory.ItemStack model(String name) {
+        org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
+        item.editMeta(m -> m.setItemModel(new NamespacedKey("luckyarcade", name)));
+        return item;
     }
 
     /** Takes the money for a go at {@code game}; says why not when it can't. */

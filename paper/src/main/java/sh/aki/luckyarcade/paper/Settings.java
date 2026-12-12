@@ -4,7 +4,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
-record Settings(String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting) {
+record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting) {
+    record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
+
     record Crane(long price, int seconds, double strength, double dropChance, double radius) {}
 
     record Mole(long price, int seconds, double ticketsPerPoint) {}
@@ -12,6 +14,13 @@ record Settings(String language, boolean prizesAnywhere, Crane crane, Mole mole,
     record Shooting(long price, int seconds, int shots, double ticketsPerPoint) {}
 
     static Settings read(FileConfiguration c) {
+        PackSettings pack = new PackSettings(
+                c.getBoolean("pack.enabled", true),
+                c.getBoolean("pack.required", false),
+                c.getInt("pack.port", 8175),
+                c.getString("pack.bind", "0.0.0.0"),
+                c.getString("pack.url", "").trim());
+        if (pack.port() < 1 || pack.port() > 65535) throw new IllegalArgumentException("pack.port must be 1-65535");
         String language = c.getString("language", "auto");
         if (!language.equals("en") && !language.equals("ja")) language = "auto";
         ConfigurationSection g = section(c, "games.crane");
@@ -21,7 +30,7 @@ record Settings(String language, boolean prizesAnywhere, Crane crane, Mole mole,
         Mole mole = new Mole(price(g, 100), seconds(g, 30), perPoint(g));
         g = section(c, "games.shooting");
         Shooting shooting = new Shooting(price(g, 100), seconds(g, 30), Math.max(1, Math.min(99, g.getInt("shots", 15))), perPoint(g));
-        return new Settings(language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting);
+        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting);
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {

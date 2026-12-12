@@ -291,6 +291,23 @@ abstract class Machine {
         return d;
     }
 
+    /**
+     * A model from the pack, seen only by players who loaded it. Its centre sits at {@code c} (in the frame) and it
+     * is turned by {@code spin} radians about y, then scaled.
+     */
+    protected ItemDisplay model(LuckyArcadePlugin plugin, Location at, String name, Vector3f c, float scale, Quaternionf spin) {
+        return plugin.looks().packOnly(itemDisplay(plugin, at, plugin.model(name), modelAt(c, scale, spin)));
+    }
+
+    protected Transformation modelAt(Vector3f c, float scale, Quaternionf spin) {
+        return new Transformation(new Vector3f(c).rotate(turn()), new Quaternionf(turn()).mul(spin), new Vector3f(scale), new Quaternionf());
+    }
+
+    /** A block part seen only by players without the pack (a model replaces it). */
+    protected BlockDisplay plain(LuckyArcadePlugin plugin, Location at, Material m, Vector3f c, Vector3f s) {
+        return plugin.looks().plainOnly(block(plugin, at, m, c, s));
+    }
+
     protected TextDisplay text(LuckyArcadePlugin plugin, Location at, float scale) {
         TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, t -> {
             prepare(plugin, t);

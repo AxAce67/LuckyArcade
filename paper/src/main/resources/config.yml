@@ -4,6 +4,23 @@
 # Chat and menus follow each player's own game language unless this is en or ja.
 language: auto
 
+# Resource pack with the 3D models of the machines.
+# Players who decline it still play: they see the machines built from plain blocks.
+pack:
+  enabled: true
+  # Ask players to accept the pack, and kick those who decline.
+  required: false
+  # Built-in web server that hands out the pack. Players download it from
+  # http://<the address they joined with>:<port>/luckyarcade.zip
+  # Open this port in your firewall. Behind a proxy (Velocity, BungeeCord), set url instead.
+  # Not the same port as Lucky Casino's (8174) if both are on the server.
+  port: 8175
+  bind: 0.0.0.0
+  # Your own address for the pack, for example https://example.com/luckyarcade.zip.
+  # Upload plugins/LuckyArcade/luckyarcade.zip there; it is rebuilt from plugins/LuckyArcade/pack/ on start and on reload.
+  # Leave empty to use the built-in server.
+  url: ""
+
 # Whether /arcade prizes opens the prizes from anywhere. false: only at a prize counter (/arcade place counter).
 prizes-anywhere: true
 
