@@ -23,9 +23,9 @@ Model, tex, picture, gloss, solid, stars, font, chrome = (crane.Model, crane.tex
 # As in ShootingGallery.java.
 COUNTER_Z = 0.35
 COUNTER_TOP = 1.0
-LANE_Z = -1.7
-ROW_Y = (1.1, 1.75, 2.35)
-ROW_SIZE = (0.54, 0.45, 0.33)
+LANE_Z = -2.3
+ROW_Y = (1.1, 1.65, 2.2)
+ROW_SIZE = (0.42, 0.34, 0.26)
 STICK = 0.12
 FLOOR = 0.55
 HALF = 1.6

@@ -33,11 +33,11 @@ final class ShootingGallery extends Machine {
     static final String GAME = "shooting";
     private static final float COUNTER_Z = 0.35f;
     private static final float COUNTER_TOP = 1.0f;
-    private static final float LANE_Z = -1.7f;
+    private static final float LANE_Z = -2.3f;
     private static final float HALF_RANGE = 1.15f;
     /** Height, size, speed (blocks a tick) and points of each row, bottom first. */
-    private static final float[] ROW_Y = {1.1f, 1.75f, 2.35f};
-    private static final float[] ROW_SIZE = {0.54f, 0.45f, 0.33f};
+    private static final float[] ROW_Y = {1.1f, 1.65f, 2.2f};
+    private static final float[] ROW_SIZE = {0.42f, 0.34f, 0.26f};
     /** Length of the stick between a rail and its target. */
     private static final float STICK = 0.12f;
     private static final float[] ROW_SPEED = {0.025f, 0.035f, 0.05f};
