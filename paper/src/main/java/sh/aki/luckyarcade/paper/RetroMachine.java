@@ -60,6 +60,9 @@ final class RetroMachine extends Machine {
     private String playerName;
     private int stateTick;
     private int nextStep;
+    private int lastStep;
+    /** When the player last sneaked to stand up; a second sneak soon after really stands them up. */
+    private int standAsked = -1000;
     private boolean watched;
     private BukkitTask task;
 
@@ -224,6 +227,7 @@ final class RetroMachine extends Machine {
                 }
                 if (now < nextStep) return;
                 int points = snake.step();
+                lastStep = now;
                 nextStep = now + snake.pace();
                 if (points > 0) {
                     Location c = at(w, 0, 1.5f, 1.0f);
@@ -352,10 +356,31 @@ final class RetroMachine extends Machine {
     /** A movement key went down: turn the snake. */
     void input(Player p, org.bukkit.Input in, org.bukkit.Input was) {
         if (state != State.PLAYING && state != State.COUNTDOWN || !p.getUniqueId().equals(player) || snake == null) return;
+        boolean turned = in.isForward() && !was.isForward() || in.isBackward() && !was.isBackward()
+                || in.isLeft() && !was.isLeft() || in.isRight() && !was.isRight();
         if (in.isForward() && !was.isForward()) snake.turn(Snake.Dir.UP);
         if (in.isBackward() && !was.isBackward()) snake.turn(Snake.Dir.DOWN);
         if (in.isLeft() && !was.isLeft()) snake.turn(Snake.Dir.LEFT);
         if (in.isRight() && !was.isRight()) snake.turn(Snake.Dir.RIGHT);
+        // A turn shows at once: if the snake is at least half way to its next step, it steps now. (Only half way, so
+        // tapping keys can't make it run much faster than its pace.)
+        int now = Bukkit.getCurrentTick();
+        if (turned && state == State.PLAYING && now - lastStep >= (snake.pace() + 1) / 2) nextStep = now;
+    }
+
+    /**
+     * The player sneaked to get off the stool. The first time it doesn't count (sneaking by mistake would end the game);
+     * a second sneak within 3 seconds does. Returns whether to let them off.
+     */
+    boolean standUp(LuckyArcadePlugin plugin, Player p) {
+        if (!p.getUniqueId().equals(player) || state != State.PLAYING && state != State.COUNTDOWN) return true;
+        int now = Bukkit.getCurrentTick();
+        if (now - standAsked > 60) {
+            standAsked = now;
+            p.sendActionBar(plugin.lang().get(p, "snake.stand"));
+            return false;
+        }
+        return true;
     }
 
     /** The player got off the stool (sneaked): the game ends with what they have. */

@@ -39,7 +39,12 @@ final class Controls implements Listener {
     /** Getting off the cabinet's stool ends the game there. */
     @EventHandler
     public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
-        if (e.getEntity() instanceof Player p && plugin.machines().playedBy(p) instanceof RetroMachine retro) retro.stoodUp(plugin, p);
+        if (!(e.getEntity() instanceof Player p) || !(plugin.machines().playedBy(p) instanceof RetroMachine retro)) return;
+        if (!retro.standUp(plugin, p)) {
+            e.setCancelled(true);
+            return;
+        }
+        retro.stoodUp(plugin, p);
     }
 
     @EventHandler(priority = EventPriority.LOW)
