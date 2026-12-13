@@ -61,7 +61,7 @@ final class RetroMachine extends Machine {
     private static final float PANEL_TOP = 0.96f;
     private static final Vector3f STICK = new Vector3f(-0.248f, PANEL_TOP, 0.84f);
     private static final Vector3f[] BUTTONS = {new Vector3f(0.1488f, PANEL_TOP + 0.012f, 0.73f), new Vector3f(0.3472f, PANEL_TOP + 0.012f, 0.73f)};
-    private static final Vector3f COIN = new Vector3f(0.5208f, PANEL_TOP, 0.5375f);
+    private static final Vector3f COIN = new Vector3f(0.5208f, PANEL_TOP, 0.84f);
     /** The moving parts are drawn 8 times their size. */
     private static final float PART = 1 / 8f;
     private static final float TILT = 0.35f;

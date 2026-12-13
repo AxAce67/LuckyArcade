@@ -36,7 +36,8 @@ TOP = PANEL[1] - 0.04
 STICK_X, STICK_Z = -HALF + 0.3 * 2 * HALF, FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
 BUTTON_X = (-HALF + 0.62 * 2 * HALF, -HALF + 0.78 * 2 * HALF)
 BUTTON_Z = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
-COIN_X, COIN_Z = -HALF + 0.92 * 2 * HALF, FACE - 0.1 + 0.25 * (PANEL_Z - (FACE - 0.1))
+# (The back of the panel's top lies under the bezel: the coin slot goes at the front, where it shows.)
+COIN_X, COIN_Z = -HALF + 0.92 * 2 * HALF, FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
 SPEAKER = (2.03, 2.095)
 STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
 
@@ -126,11 +127,19 @@ def panel_art():
         d.ellipse([x - r, y - r, x + r, y + r], outline=col + (255,), width=3)
     f = font(int(ph * 0.14))
     d.text((pw * 0.06, cy - ph * 0.08), "1P", font=f, fill=YELLOW + (255,))
-    # The five games, as little pictures in boxes along the back (left of the coin slot).
-    size = ph * 0.2
+    return img, uv
+
+
+def panel_front():
+    """The panel's front edge: the five games as little pictures in a row (its bottom is behind the neon strip)."""
+    w, h = 2 * HALF, PANEL[1] - PANEL[0]
+    img, d, (pw, ph), uv = picture(w, h, 512)
+    d.rectangle([0, 0, pw, ph], fill=(24, 20, 44, 255))
+    size = ph * 0.6
     y0 = ph * 0.08
+    gap = (pw - 5 * size) / 6
     for k, draw in enumerate((icon_snake, icon_merge, icon_bricks, icon_blocks, icon_dodge)):
-        x0 = pw * 0.05 + k * size * 1.25
+        x0 = gap + k * (size + gap)
         d.rectangle([x0, y0, x0 + size, y0 + size], fill=(8, 8, 14, 255), outline=(90, 90, 120, 255), width=2)
         draw(d, x0 + 3, y0 + 3, size - 6)
     return img, uv
@@ -234,6 +243,8 @@ def build():
     mq = t("marquee", tex("retro_marquee", img))
     img, panel_uv = panel_art()
     panel = t("panel", tex("retro_panel", img))
+    img, front_uv = panel_front()
+    front = t("front", tex("retro_panel_front", img))
     img, door_uv = coin_door()
     door = t("door", tex("retro_door", img))
     seat = t("seat", tex("retro_seat", gloss((200, 30, 60), 16, 7)))
@@ -267,7 +278,8 @@ def build():
     m.box(-HALF - 0.02, MARQUEE[1], BACK, HALF + 0.02, MARQUEE[1] + 0.04, FACE + 0.1, pink)
     # The control panel jutting out under the screen, the coin door under it.
     m.box(-HALF, 0, FACE - 0.1, HALF, PANEL[0], FACE + 0.08, body, faces={"south": (door, door_uv)})
-    m.box(-HALF, PANEL[0] - 0.04, FACE - 0.1, HALF, PANEL[1] - 0.04, PANEL_Z, body, faces={"up": (panel, panel_uv)})
+    m.box(-HALF, PANEL[0] - 0.04, FACE - 0.1, HALF, PANEL[1] - 0.04, PANEL_Z, body,
+          faces={"up": (panel, panel_uv), "south": (front, front_uv)})
     # The neon strip along its front edge stands a hair in front of it (on the same plane the two would flicker).
     m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
     top = PANEL[1] - 0.04
@@ -277,7 +289,7 @@ def build():
     rounded(m, STICK_X, top, top + 0.01, STICK_Z, 0.04, black)
     for x in BUTTON_X:
         rounded(m, x, top, top + 0.012, pz, 0.045, steel)
-    # A coin slot at the back right of the panel: a chrome plate with a lit red slot.
+    # A coin slot at the front right of the panel: a chrome plate with a lit red slot.
     m.box(COIN_X - 0.05, top, COIN_Z - 0.035, COIN_X + 0.05, top + 0.01, COIN_Z + 0.035, steel)
     m.box(COIN_X - 0.025, top + 0.001, COIN_Z - 0.008, COIN_X + 0.025, top + 0.012, COIN_Z + 0.008, slot)
     # Over the screen, under the marquee: a speaker grille between two little lamps.
