@@ -23,6 +23,8 @@ final class Screen extends MapRenderer {
     static final Color GREEN = new Color(80, 220, 90);
     static final Color GREEN2 = new Color(60, 190, 70);
     static final Color HEAD = new Color(150, 255, 120);
+    static final Color CYAN = new Color(60, 220, 255);
+    static final Color BROWN = new Color(110, 70, 30);
 
     private final Color[] pixels = new Color[128 * 128];
     /** Bumped on every change, so a map that already shows the latest picture isn't drawn again. */

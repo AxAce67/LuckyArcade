@@ -66,6 +66,10 @@ final class RetroMachine extends Machine {
     private int standAsked = -1000;
     /** Sneaked a second time soon after the first: really standing up. */
     private boolean standConfirmed;
+    /** A "+1" over where food was just eaten: the cell, the words, and how many more steps it shows. */
+    private int popCell = -1;
+    private String popText = "";
+    private int popSteps;
     private boolean watched;
     private BukkitTask task;
 
@@ -227,7 +231,7 @@ final class RetroMachine extends Machine {
                     nextStep = now;
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 2f);
                 } else if (left % 20 == 0 || now == stateTick) {
-                    drawBoard(plugin);
+                    drawBoard(plugin, true);
                     screen.big(String.valueOf((left + 19) / 20), 64, 52, 3, Screen.YELLOW);
                     send(w);
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.4f);
@@ -237,24 +241,45 @@ final class RetroMachine extends Machine {
                 if (now < nextStep) return;
                 int points = snake.step();
                 lastStep = now;
+                if (points > 0) {
+                    popCell = snake.head();
+                    popText = "+" + points;
+                    popSteps = 4;
+                } else if (popSteps > 0) {
+                    popSteps--;
+                }
                 nextStep = now + snake.pace();
                 if (points > 0) {
                     Location c = at(w, 0, 1.5f, 1.0f);
                     w.playSound(c, points > 1 ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, points > 1 ? 1.2f : 1.6f);
                 }
-                drawBoard(plugin);
+                drawBoard(plugin, true);
                 if (!snake.alive()) {
-                    screen.box(14, 46, 100, 36, Screen.BLACK);
-                    screen.big("GAME OVER", 64, 52, 1, Screen.PINK);
-                    screen.big(String.valueOf(snake.score()), 64, 66, 1, Screen.YELLOW);
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
                     endGame(plugin);
                 }
                 send(w);
             }
             case OVER -> {
-                // The result stays a moment, then the title again, still sitting, ready for another go.
-                if (now - stateTick >= 50) seatedAgain(plugin);
+                // The snake blinks three times, then GAME OVER and the score stay a moment, then the title again (still
+                // sitting, ready for another go). Left early (no snake), straight to the title.
+                int t = now - stateTick;
+                if (snake == null) {
+                    seatedAgain(plugin);
+                } else if (t < 24 && t % 4 == 0) {
+                    drawBoard(plugin, (t / 4) % 2 == 1);
+                    send(w);
+                } else if (t == 24) {
+                    drawBoard(plugin, true);
+                    screen.box(14, 44, 100, 40, Screen.BLACK);
+                    screen.box(14, 44, 100, 1, Screen.PINK);
+                    screen.box(14, 83, 100, 1, Screen.PINK);
+                    screen.big("GAME OVER", 64, 50, 1, Screen.PINK);
+                    screen.big("SCORE " + snake.score(), 64, 66, 1, Screen.YELLOW);
+                    send(w);
+                } else if (t >= 84) {
+                    seatedAgain(plugin);
+                }
             }
         }
     }
@@ -264,8 +289,8 @@ final class RetroMachine extends Machine {
         return p != null && seat != null && seat.isValid() && seat.getPassengers().contains(p);
     }
 
-    /** Draws the playing field: the score bar, the grid, the food and the snake. */
-    private void drawBoard(LuckyArcadePlugin plugin) {
+    /** Draws the playing field: the score bar, the grid in a neon border, the food, the snake (unless blinked off). */
+    private void drawBoard(LuckyArcadePlugin plugin, boolean showSnake) {
         screen.clear(Screen.BG);
         screen.box(0, 0, 128, TOP, Screen.BAR);
         screen.text("SCORE " + snake.score(), 2, 1, Screen.WHITE);
@@ -276,14 +301,39 @@ final class RetroMachine extends Machine {
                 if ((cx + cy) % 2 == 0) screen.box(cx * CELL, TOP + cy * CELL, CELL, CELL, Screen.BG2);
             }
         }
-        if (snake.food() >= 0) cell(snake.food(), Screen.RED, true);
-        if (snake.gold() >= 0 && (snake.goldLeft() > 10 || snake.goldLeft() % 2 == 0)) cell(snake.gold(), Screen.YELLOW, true);
+        // The walls: a neon line round the field (the cells leave their outer pixel free).
+        screen.box(0, TOP, 128, 1, Screen.CYAN);
+        screen.box(0, 127, 128, 1, Screen.CYAN);
+        screen.box(0, TOP, 1, 128 - TOP, Screen.CYAN);
+        screen.box(127, TOP, 1, 128 - TOP, Screen.CYAN);
+        if (snake.food() >= 0) apple(snake.food(), Screen.RED, Screen.PINK, false);
+        if (snake.gold() >= 0 && (snake.goldLeft() > 10 || snake.goldLeft() % 2 == 0)) {
+            apple(snake.gold(), Screen.YELLOW, Screen.WHITE, (snake.goldLeft() / 2) % 2 == 0);
+        }
+        if (showSnake) drawSnake();
+        if (popSteps > 0 && popCell >= 0) {
+            int x = (popCell % COLS) * CELL + 4, y = TOP + (popCell / COLS) * CELL - 9;
+            screen.big(popText, Math.max(8, Math.min(120, x)), Math.max(TOP + 1, y), 1, Screen.YELLOW);
+        }
+    }
+
+    /** The snake as one body: each cell joined to the next, a lighter head with eyes looking the way it goes. */
+    private void drawSnake() {
+        int prev = -1;
         int i = 0;
         for (int c : snake.body()) {
-            cell(c, i == 0 ? Screen.HEAD : i % 2 == 0 ? Screen.GREEN : Screen.GREEN2, false);
+            java.awt.Color col = i == 0 ? Screen.HEAD : i % 2 == 0 ? Screen.GREEN : Screen.GREEN2;
+            int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
+            screen.box(x + 1, y + 1, 6, 6, col);
+            if (prev >= 0) {
+                // Fill the gap between this cell and the one before it.
+                int px = (prev % COLS) * CELL, py = TOP + (prev / COLS) * CELL;
+                if (px == x) screen.box(x + 1, Math.min(y, py) + 7, 6, 2, col);
+                else screen.box(Math.min(x, px) + 7, y + 1, 2, 6, col);
+            }
+            prev = c;
             i++;
         }
-        // Eyes on the head, looking the way it goes.
         int h = snake.head();
         int hx = (h % COLS) * CELL, hy = TOP + (h / COLS) * CELL;
         Snake.Dir d = snake.dir();
@@ -297,8 +347,22 @@ final class RetroMachine extends Machine {
         }
     }
 
+    /** An apple in a cell: a round fruit with a shine, a brown stem and a green leaf; a golden one twinkles. */
+    private void apple(int c, java.awt.Color fruit, java.awt.Color shine, boolean twinkle) {
+        int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
+        screen.box(x + 2, y + 2, 4, 6, fruit);
+        screen.box(x + 1, y + 3, 6, 4, fruit);
+        screen.box(x + 2, y + 3, 1, 2, shine);
+        screen.box(x + 4, y, 1, 2, Screen.BROWN);
+        screen.box(x + 5, y + 1, 2, 1, Screen.GREEN);
+        if (twinkle) {
+            screen.box(x + 7, y, 1, 1, Screen.WHITE);
+            screen.box(x, y + 7, 1, 1, Screen.WHITE);
+        }
+    }
+
     private void drawDemo(LuckyArcadePlugin plugin, int now) {
-        drawBoard(plugin);
+        drawBoard(plugin, true);
         screen.box(10, 34, 108, 50, Screen.BLACK);
         screen.big("SNAKE", 64, 40, 3, Screen.GREEN);
         if ((now / 10) % 2 == 0) screen.big("PRESS START", 64, 70, 1, Screen.WHITE);
@@ -324,18 +388,6 @@ final class RetroMachine extends Machine {
     private static String plainPrice(LuckyArcadePlugin plugin) {
         long price = plugin.settings().snake().price();
         return price <= 0 ? "FREE PLAY" : "1 PLAY " + price;
-    }
-
-    /** A cell of the grid, round-cornered: food is a dot with a highlight. */
-    private void cell(int c, java.awt.Color colour, boolean round) {
-        int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
-        if (round) {
-            screen.box(x + 2, y + 1, 4, 6, colour);
-            screen.box(x + 1, y + 2, 6, 4, colour);
-            screen.box(x + 2, y + 2, 1, 1, Screen.WHITE);
-        } else {
-            screen.box(x + 1, y + 1, 6, 6, colour);
-        }
     }
 
     private void send(World w) {
@@ -401,6 +453,7 @@ final class RetroMachine extends Machine {
         if (state != State.SEATED) return;
         if (!plugin.charge(p, plugin.settings().snake().price())) return;
         snake = new Snake(COLS, ROWS, ThreadLocalRandom.current());
+        popSteps = 0;
         state = State.COUNTDOWN;
         stateTick = Bukkit.getCurrentTick();
         standAsked = -1000;
