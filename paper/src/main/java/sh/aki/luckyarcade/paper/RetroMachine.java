@@ -228,8 +228,6 @@ final class RetroMachine extends Machine {
             return;
         }
         int t = now - stateTick;
-        // The "sneak again" question lapsed: the sign shows the controls again.
-        if ((state == State.PLAYING || state == State.COUNTDOWN) && now - standAsked == 61) showPlaying(plugin);
         switch (state) {
             case IDLE -> {
                 if (!watched) return;
@@ -249,6 +247,8 @@ final class RetroMachine extends Machine {
                     drawMenu(plugin, t);
                     send(w);
                 }
+                Player p = Bukkit.getPlayer(player);
+                if (t % 40 == 39 && p != null) explain(plugin, p);
             }
             case COUNTDOWN -> {
                 int left = COUNTDOWN - t;
@@ -387,22 +387,16 @@ final class RetroMachine extends Machine {
     }
 
     /**
-     * The chosen game explained on the sign over the screen (the screen's font has no Japanese): its name, what it is,
-     * and how to start. All words for the player go on the sign: chat would pile up between games, and the action bar
-     * covers the bottom of the screen from the stool.
+     * The chosen game explained (the screen's font has no Japanese): what it is in the action bar, sent again every two
+     * seconds so it stays while they choose; its name, controls and how to start on the sign over the screen. Both kept
+     * short, to fit. (Nothing in chat: it would pile up between games.)
      */
     private void explain(LuckyArcadePlugin plugin, Player p) {
         String id = chosen().id();
         if (spawned()) {
-            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id), "about", sign(plugin, "about." + id))));
+            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id), "how", sign(plugin, "how." + id))));
         }
-    }
-
-    /** During a game, the sign shows how to play it. */
-    private void showPlaying(LuckyArcadePlugin plugin) {
-        if (!spawned()) return;
-        String id = chosen().id();
-        sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game." + id), "how", sign(plugin, "how." + id))));
+        p.sendActionBar(plugin.lang().get(p, "retro.about", Lang.tag("about", plugin.lang().raw(p, "about." + id))));
     }
 
     /** Sitting and not playing: the menu, and how to start. */
@@ -429,7 +423,9 @@ final class RetroMachine extends Machine {
         stateTick = Bukkit.getCurrentTick();
         standAsked = -1000;
         standConfirmed = false;
-        showPlaying(plugin);
+        // How to play, in the action bar (it shows through the countdown).
+        p.sendActionBar(plugin.lang().get(p, "retro.start", Lang.tag("how", plugin.lang().raw(p, "how." + e.id()))));
+        sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game." + e.id()), "name", MiniText.escape(playerName))));
     }
 
     /** The keys changed: in the menu W and S choose and Space starts; in a game, each key going down goes to it. */
@@ -456,7 +452,7 @@ final class RetroMachine extends Machine {
             int now = Bukkit.getCurrentTick();
             if (now - standAsked > 60) {
                 standAsked = now;
-                if (spawned()) sign.text(MiniText.of(sign(plugin, "sign.retro.stand", "game", sign(plugin, "game." + chosen().id()))));
+                p.sendActionBar(plugin.lang().get(p, "retro.stand"));
             } else {
                 standConfirmed = true;
             }
