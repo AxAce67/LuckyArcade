@@ -23,9 +23,11 @@ Model, tex, picture, gloss, solid, stars, font, chrome = (crane.Model, crane.tex
 # As in ShootingGallery.java.
 COUNTER_Z = 0.35
 COUNTER_TOP = 1.0
-LANE_Z = -2.2
-ROW_Y = (1.05, 1.55, 2.05)
-ROW_SIZE = (0.36, 0.3, 0.22)
+LANE_Z = -1.7
+ROW_Y = (1.1, 1.75, 2.35)
+ROW_SIZE = (0.54, 0.45, 0.33)
+STICK = 0.12
+FLOOR = 0.55
 HALF = 1.6
 BACK = -2.75
 FRONT = 0.1
@@ -114,6 +116,13 @@ def sign_art():
     return img, uv
 
 
+def board_art():
+    w, h = 1.9, 0.4
+    img, d, (pw, ph), uv = picture(w, h, 512)
+    d.rounded_rectangle([0, 0, pw - 1, ph - 1], radius=12, fill=(30, 14, 20, 255), outline=YELLOW + (255,), width=4)
+    return img, uv
+
+
 def counter_front():
     w, h = 2 * HALF, COUNTER_TOP
     img, d, (pw, ph), uv = picture(w, h, 512)
@@ -156,7 +165,7 @@ def booth():
     ctop = t("ctop", tex("shooting_counter_top", img))
 
     # Floor of the booth (the targets stand over it), back wall, side walls.
-    m.box(-HALF + 0.05, 0, BACK + 0.1, HALF - 0.05, 0.8, FRONT, wood, faces={"up": (floor, floor_uv)})
+    m.box(-HALF + 0.05, 0, BACK + 0.1, HALF - 0.05, FLOOR, FRONT, wood, faces={"up": (floor, floor_uv)})
     m.box(-HALF, 0, BACK, HALF, ROOF, BACK + 0.1, wood, faces={"south": (back, back_uv)})
     for x in (-HALF - 0.05, HALF - 0.05):
         m.box(x, 0, BACK, x + 0.1, ROOF, FRONT, wood, faces={"east": (side, side_uv), "west": (side, side_uv)})
@@ -164,16 +173,54 @@ def booth():
     for x in (-HALF - 0.08, HALF - 0.08):
         m.box(x, 0, FRONT, x + 0.16, ROOF + 0.05, FRONT + 0.16, post)
     # The awning: a striped roof reaching out over the counter, its scalloped edge, and the sign over it.
+    # (The scalloped edge stands just in front of the roof's edge and covers it, so the two don't flicker.)
     m.box(-HALF - 0.1, ROOF, BACK - 0.05, HALF + 0.1, ROOF + 0.05, COUNTER_Z + 0.2, roof,
-          faces={"up": (roof, roof_uv), "down": (roof, roof_uv)})
-    m.box(-HALF - 0.1, ROOF - 0.28, COUNTER_Z + 0.19, HALF + 0.1, ROOF, COUNTER_Z + 0.2, val,
+          faces={"up": (roof, roof_uv), "down": (roof, roof_uv)}, skip=("south",))
+    m.box(-HALF - 0.1, ROOF - 0.28, COUNTER_Z + 0.2, HALF + 0.1, ROOF + 0.05, COUNTER_Z + 0.21, val,
           faces={"south": (val, val_uv), "north": (val, val_uv)}, skip=("up", "down", "east", "west"))
+    # A board hanging under it on two chains, for the price and the score (the text is a display in front).
+    img, board_uv = board_art()
+    board = t("board", tex("shooting_board", img))
+    m.box(-0.95, 2.12, COUNTER_Z + 0.13, 0.95, 2.52, COUNTER_Z + 0.15, dark, faces={"south": (board, board_uv)})
+    for x in (-0.7, 0.7):
+        m.box(x - 0.01, 2.52, COUNTER_Z + 0.135, x + 0.01, ROOF - 0.2, COUNTER_Z + 0.145, steel)
     m.box(-1.2, ROOF + 0.05, COUNTER_Z + 0.05, 1.2, ROOF + 0.55, COUNTER_Z + 0.15, dark, faces={"south": (sign, sign_uv)})
     # A shelf with a rail under each row of targets.
     for y, s in zip(ROW_Y, ROW_SIZE):
-        top = y - s / 2 - 0.16
+        top = y - s / 2 - STICK
         m.box(-HALF + 0.05, top - 0.05, LANE_Z - 0.1, HALF - 0.05, top, LANE_Z + 0.12, wood)
         m.box(-HALF + 0.05, top, LANE_Z - 0.02, HALF - 0.05, top + 0.02, LANE_Z + 0.02, steel)
+    # Along each side wall: two shelves of plush bears (in front of and behind the targets' lane), and a string
+    # of bulbs under the roof.
+    shelf = t("shelf", tex("shooting_shelf", planks(1, 1, 9, (196, 140, 86))[0]))
+    bulb_y = t("bulb_y", tex("shooting_bulb_yellow", solid(YELLOW, 16, 4)))
+    bulb_w = t("bulb_w", tex("shooting_bulb_white", solid((255, 250, 235), 16, 4)))
+    furs = [t("fur%d" % i, tex("shooting_fur_%d" % i, solid(c, 16, 10, i))) for i, c in
+            enumerate(((240, 150, 180), (130, 180, 240), (250, 214, 90), (170, 120, 80)))]
+    snout = t("snout", tex("shooting_snout", solid((250, 236, 210), 16, 4)))
+    for side in (-1, 1):
+        wall = side * (HALF - 0.05)
+        inner = wall - side * 0.18
+        for z0, z1 in ((-0.1 - 1.2, -0.1), (BACK + 0.15, BACK + 0.75)):
+            for y in (1.45, 2.1):
+                x0, x1 = sorted((wall, inner))
+                m.box(x0, y - 0.03, z0, x1, y, z1, shelf)
+                n = max(1, int((z1 - z0) / 0.3))
+                for k in range(n):
+                    bz = z0 + (k + 0.5) * (z1 - z0) / n
+                    bx = (wall + inner) / 2
+                    fur = furs[(k + int(y * 10) + (side > 0)) % len(furs)]
+                    m.box(bx - 0.06, y, bz - 0.07, bx + 0.06, y + 0.13, bz + 0.07, fur)  # body
+                    m.box(bx - 0.05, y + 0.13, bz - 0.05, bx + 0.05, y + 0.23, bz + 0.05, fur)  # head
+                    for e in (-0.035, 0.035):
+                        m.box(bx - 0.015, y + 0.22, bz + e - 0.015, bx + 0.015, y + 0.26, bz + e + 0.015, fur)  # ears
+                    # The snout towards the middle of the booth.
+                    sx = bx - side * 0.05
+                    m.box(min(sx, sx - side * 0.025), y + 0.15, bz - 0.02, max(sx, sx - side * 0.025), y + 0.19, bz + 0.02, snout)
+        x0, x1 = sorted((wall, wall - side * 0.04))
+        for k in range(10):
+            z = BACK + 0.25 + k * (FRONT - BACK - 0.3) / 9
+            m.box(x0, ROOF - 0.12, z - 0.025, x1, ROOF - 0.07, z + 0.025, bulb_y if k % 2 == 0 else bulb_w)
     # The counter.
     m.box(-HALF, 0, COUNTER_Z - 0.2, HALF, COUNTER_TOP - 0.06, COUNTER_Z + 0.2, wood,
           faces={"south": (cfront, counter_uv)})

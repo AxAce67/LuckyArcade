@@ -33,11 +33,13 @@ final class ShootingGallery extends Machine {
     static final String GAME = "shooting";
     private static final float COUNTER_Z = 0.35f;
     private static final float COUNTER_TOP = 1.0f;
-    private static final float LANE_Z = -2.2f;
+    private static final float LANE_Z = -1.7f;
     private static final float HALF_RANGE = 1.15f;
     /** Height, size, speed (blocks a tick) and points of each row, bottom first. */
-    private static final float[] ROW_Y = {1.05f, 1.55f, 2.05f};
-    private static final float[] ROW_SIZE = {0.36f, 0.3f, 0.22f};
+    private static final float[] ROW_Y = {1.1f, 1.75f, 2.35f};
+    private static final float[] ROW_SIZE = {0.54f, 0.45f, 0.33f};
+    /** Length of the stick between a rail and its target. */
+    private static final float STICK = 0.12f;
     private static final float[] ROW_SPEED = {0.025f, 0.035f, 0.05f};
     private static final int[] ROW_POINTS = {1, 2, 3};
     private static final String[] ROW_MODEL = {"shooting_duck", "shooting_ring", "shooting_star"};
@@ -111,10 +113,10 @@ final class ShootingGallery extends Machine {
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
         // The booth from the pack: curtain, striped awning and its sign, shelves with rails, the counter.
         model(plugin, at, "shooting_booth", new Vector3f(0, 1.5f, -1.2f), 2, new Quaternionf());
-        // Two cork guns lying on the counter, pointing in.
-        for (float gx : new float[] {-0.7f, 0.7f}) {
-            model(plugin, at, "shooting_gun", new Vector3f(gx, COUNTER_TOP + 0.07f, COUNTER_Z), 1,
-                    new Quaternionf().rotationY(gx < 0 ? 0.25f : -0.25f));
+        // Two cork guns lying on their sides across the counter, muzzles towards the middle, so they show from the front.
+        for (float gx : new float[] {-0.75f, 0.75f}) {
+            model(plugin, at, "shooting_gun", new Vector3f(gx, COUNTER_TOP + 0.037f, COUNTER_Z), 1,
+                    new Quaternionf().rotationY(gx < 0 ? -1.1f : 1.1f).rotateZ((float) Math.PI / 2));
         }
         // Without the pack: blocks.
         // Counter.
@@ -128,19 +130,19 @@ final class ShootingGallery extends Machine {
         plain(plugin, at, Material.GREEN_TERRACOTTA, new Vector3f(0, 1.4f, -2.7f), new Vector3f(3.2f, 2.8f, 0.1f));
         plain(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(-1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
         plain(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
-        plain(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, 0.4f, -1.3f), new Vector3f(3.1f, 0.8f, 2.8f));
+        plain(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, 0.275f, -1.3f), new Vector3f(3.1f, 0.55f, 2.8f));
         for (int i = 0; i < 8; i++) {
             plain(plugin, at, i % 2 == 0 ? Material.RED_WOOL : Material.WHITE_WOOL, new Vector3f(-1.4f + i * 0.4f, 2.85f, -1.2f),
                     new Vector3f(0.4f, 0.1f, 3.1f));
         }
         // A rail under each row.
         for (int r = 0; r < 3; r++) {
-            plain(plugin, at, Material.POLISHED_BLACKSTONE, new Vector3f(0, ROW_Y[r] - ROW_SIZE[r] / 2 - 0.18f, LANE_Z + 0.1f),
+            plain(plugin, at, Material.POLISHED_BLACKSTONE, new Vector3f(0, ROW_Y[r] - ROW_SIZE[r] / 2 - STICK - 0.02f, LANE_Z + 0.1f),
                     new Vector3f(3.0f, 0.05f, 0.12f));
             for (int i = 0; i < PER_ROW; i++) {
                 Target t = new Target(r, i * (2 * HALF_RANGE / PER_ROW));
                 float s = t.size();
-                t.stick = block(plugin, at, Material.STRIPPED_OAK_WOOD, new Vector3f(0, ROW_Y[r] - s / 2 - 0.08f, LANE_Z), new Vector3f(0.04f, 0.16f, 0.04f));
+                t.stick = block(plugin, at, Material.STRIPPED_OAK_WOOD, new Vector3f(0, ROW_Y[r] - s / 2 - STICK / 2, LANE_Z), new Vector3f(0.04f, STICK, 0.04f));
                 t.face = plain(plugin, at, Material.TARGET, new Vector3f(0, ROW_Y[r], LANE_Z), new Vector3f(s, s, 0.06f));
                 t.face.setTeleportDuration(0);
                 t.plate = model(plugin, at, t.model(), new Vector3f(0, ROW_Y[r] - s / 2, LANE_Z), s, new Quaternionf());
@@ -149,15 +151,22 @@ final class ShootingGallery extends Machine {
         }
         // Clicks on the counter start a round.
         for (int i = -1; i <= 1; i++) clickable(plugin, at(w, i * 1.05f, 0.1f, COUNTER_Z + 0.1f), 0.5f, COUNTER_TOP);
-        board = text(plugin, at(w, 0, 2.3f, -2.64f), 0.7f);
+        // Price and score on the board hanging under the awning.
+        board = text(plugin, at(w, 0, 2.17f, COUNTER_Z + 0.16f), 0.4f);
         board.setBillboard(Display.Billboard.FIXED);
-        board.setTransformation(item(new Vector3f(), 0.7f));
+        board.setTransformation(item(new Vector3f(), 0.4f));
         board.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         board.setShadowed(true);
-        // The best score on the sign over the awning.
-        best = text(plugin, at(w, 0, 3.15f, 0.51f), 0.35f);
+        // The sign over the awning: the game's name, big, and the best score of the week under it.
+        TextDisplay title = text(plugin, at(w, 0, 3.15f, 0.51f), 0.7f);
+        title.setBillboard(Display.Billboard.FIXED);
+        title.setTransformation(item(new Vector3f(), 0.7f));
+        title.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        title.setShadowed(true);
+        title.text(MiniText.of("<gold><b>" + sign(plugin, "game.shooting")));
+        best = text(plugin, at(w, 0, 2.96f, 0.51f), 0.3f);
         best.setBillboard(Display.Billboard.FIXED);
-        best.setTransformation(item(new Vector3f(), 0.35f));
+        best.setTransformation(item(new Vector3f(), 0.3f));
         best.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         best.setShadowed(true);
         place(0);
@@ -198,7 +207,7 @@ final class ShootingGallery extends Machine {
             // The drawn plate turns on its hinge at the bottom.
             Vector3f hinge = new Vector3f(target.x, ROW_Y[target.row] - s / 2, LANE_Z);
             glide(target.plate, modelAt(hinge, s, new Quaternionf().rotationX(down ? (float) -Math.PI / 2 : 0)), 2);
-            glide(target.stick, box(new Vector3f(target.x, ROW_Y[target.row] - s / 2 - 0.08f, LANE_Z), new Vector3f(0.04f, 0.16f, 0.04f), null, 0), 2);
+            glide(target.stick, box(new Vector3f(target.x, ROW_Y[target.row] - s / 2 - STICK / 2, LANE_Z), new Vector3f(0.04f, STICK, 0.04f), null, 0), 2);
         }
     }
 
