@@ -114,7 +114,7 @@ def board_art():
     for i, (cx, r, col) in enumerate(((pw * 0.2, pw * 0.35, (88, 170, 70)), (pw * 0.75, pw * 0.4, (70, 150, 60)))):
         d.ellipse([cx - r, ph * 0.72, cx + r, ph * 0.72 + 2 * r], fill=col + (255,))
     d.rectangle([0, ph * 0.88, pw, ph], fill=(70, 150, 60, 255))
-    d.rounded_rectangle([pw * 0.14, ph * 0.2, pw * 0.86, ph * 0.64], radius=18, fill=(30, 26, 40, 255),
+    d.rounded_rectangle([pw * 0.1, ph * 0.1, pw * 0.9, ph * 0.8], radius=18, fill=(30, 26, 40, 255),
                         outline=YELLOW + (255,), width=5)
     return img, uv
 
@@ -135,8 +135,9 @@ def cabinet():
     img, board_uv = board_art()
     board = t("board", tex("mole_board", img))
     # The body under the top, a dark kick plate.
+    # (No top face: it would cover the wells under the holes.)
     m.box(-HALF, 0.05, BACK, HALF, TOP - 0.05, FRONT, body,
-          faces={"south": (front, front_uv), "east": (side, side_uv), "west": (side, side_uv)})
+          faces={"south": (front, front_uv), "east": (side, side_uv), "west": (side, side_uv)}, skip=("up",))
     m.box(-HALF + 0.02, 0, BACK + 0.02, HALF - 0.02, 0.05, FRONT - 0.02, dark)
     # The top: grass with the holes cut out, a yellow rim round it.
     m.box(-HALF + 0.05, TOP - 0.05, BACK + 0.08, HALF - 0.05, TOP, FRONT - 0.02, body,
@@ -212,7 +213,8 @@ def hammer():
     red = m.t("red", tex("mole_hammer", gloss(RED, 16, 5)))
     yellow = m.t("yellow", tex("mole_yellow", gloss(YELLOW, 32, 4)))
     m.box(-0.02, -0.02, -0.34, 0.02, 0.02, 0, handle)
-    m.box(-0.1, -0.06, -0.42, 0.1, 0.06, -0.3, red, faces={"east": yellow, "west": yellow})
+    # The head stands upright across the end of the handle; its bottom (yellow) is what hits.
+    m.box(-0.065, -0.1, -0.425, 0.065, 0.1, -0.295, red, faces={"up": yellow, "down": yellow})
     m.save("mole_hammer")
 
 

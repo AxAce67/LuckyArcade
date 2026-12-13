@@ -35,6 +35,8 @@ final class MoleMachine extends Machine {
     private static final float MID_Z = -0.25f;
     private static final float MOLE = 0.28f;
     private static final int COUNTDOWN = 3;
+    /** How far down a hidden mole sits in its well: deep enough that a golden one's crown doesn't show. */
+    private static final float HIDE = 0.46f;
 
     private enum State { IDLE, COUNTDOWN, PLAYING, OVER }
 
@@ -64,7 +66,7 @@ final class MoleMachine extends Machine {
 
         void show(boolean raise, int ticks) {
             float dy = raise ? 0 : -MOLE - 0.05f;
-            glide(look, modelAt(new Vector3f(x, TOP + (raise ? 0 : -MOLE - 0.1f), z), 1, new Quaternionf()), ticks);
+            glide(look, modelAt(new Vector3f(x, TOP + (raise ? 0 : -HIDE), z), 1, new Quaternionf()), ticks);
             for (int i = 0; i < body.size(); i++) {
                 Vector3f[] cs = shape.get(i);
                 glide(body.get(i), box(new Vector3f(cs[0]).add(0, dy, 0), cs[1], null, 0), ticks);
@@ -138,7 +140,7 @@ final class MoleMachine extends Machine {
             m.part(plugin, at, Material.BLACK_CONCRETE, new Vector3f(hx - 0.06f, cy + 0.05f, hz + MOLE / 2 + 0.005f), new Vector3f(0.045f, 0.06f, 0.01f));
             m.part(plugin, at, Material.BLACK_CONCRETE, new Vector3f(hx + 0.06f, cy + 0.05f, hz + MOLE / 2 + 0.005f), new Vector3f(0.045f, 0.06f, 0.01f));
             m.part(plugin, at, Material.PINK_CONCRETE, new Vector3f(hx, cy - 0.02f, hz + MOLE / 2 + 0.015f), new Vector3f(0.08f, 0.06f, 0.03f));
-            m.look = model(plugin, at, "mole", new Vector3f(hx, TOP - MOLE - 0.1f, hz), 1, new Quaternionf());
+            m.look = model(plugin, at, "mole", new Vector3f(hx, TOP - HIDE, hz), 1, new Quaternionf());
             moles.add(m);
         }
         // One box over all the holes to click (which mole is worked out from the eye: separate boxes for each hole
@@ -147,12 +149,18 @@ final class MoleMachine extends Machine {
         clickable(plugin, at(w, 0, 0.3f, 0.5f), 0.6f, 0.6f);
         clickable(plugin, at(w, -0.6f, 0.3f, 0.5f), 0.6f, 0.6f);
         clickable(plugin, at(w, 0.6f, 0.3f, 0.5f), 0.6f, 0.6f);
-        board = text(plugin, at(w, 0, 1.42f, -0.8f), 0.6f);
+        // In the dark panel on the backboard.
+        board = text(plugin, at(w, 0, 1.3f, -0.8f), 0.55f);
         board.setBillboard(org.bukkit.entity.Display.Billboard.FIXED);
-        board.setTransformation(item(new Vector3f(), 0.6f));
+        board.setTransformation(item(new Vector3f(), 0.55f));
         board.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
         board.setShadowed(true);
-        best = text(plugin, at(w, 0, 2.15f, -0.9f), 0.45f);
+        // Over the backboard's frame, facing the front, on a soft dark band.
+        best = text(plugin, at(w, 0, 2.1f, -0.88f), 0.4f);
+        best.setBillboard(org.bukkit.entity.Display.Billboard.FIXED);
+        best.setTransformation(item(new Vector3f(), 0.4f));
+        best.setBackgroundColor(org.bukkit.Color.fromARGB(110, 0, 0, 0));
+        best.setShadowed(true);
         showIdle(plugin);
     }
 
@@ -333,7 +341,7 @@ final class MoleMachine extends Machine {
         if (hammer == null || !hammer.isValid()) return;
         int my = ++swings;
         // Held at the end of the handle, in front of the hole; the head lands on the mole's top.
-        Vector3f grip = new Vector3f(m.x, TOP + MOLE + 0.06f, m.z + 0.36f);
+        Vector3f grip = new Vector3f(m.x, TOP + MOLE + 0.1f, m.z + 0.36f);
         glide(hammer, modelAt(grip, 1, new Quaternionf().rotationX((float) Math.toRadians(55))), 0);
         later(plugin, () -> {
             if (my == swings) glide(hammer, modelAt(grip, 1, new Quaternionf()), 2);
