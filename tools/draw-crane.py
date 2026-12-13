@@ -31,7 +31,7 @@ BUTTON_Z = 0.31
 # The case: x from -HALF to HALF, z from BACK to FRONT.
 HALF, BACK, FRONT = 0.95, -1.75, 0.15
 GLASS_TOP = 2.25
-ROOF_TOP = 2.62
+ROOF_TOP = 2.8
 DECK_FRONT = 0.42
 CAB_Z = -0.675  # middle of the cabinet in z; CraneMachine puts the cabinet's bottom centre here
 
@@ -136,16 +136,11 @@ def chrome(size=32, vertical=False):
 
 
 def glass(size=64, seed=1):
-    """Clear: fully see-through but for a thin bright edge and two light streaks (no half-clear pixels, so things
-    behind always show)."""
+    """Clear: fully see-through but for a thin bright edge (no half-clear pixels, so things behind always show; no
+    streaks either, which turn into steps when stretched over a big pane)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    rnd = random.Random(seed)
-    edge = (220, 240, 255, 255)
-    d.rectangle([0, 0, size - 1, size - 1], outline=edge)
-    x = rnd.randint(size // 6, size // 3)
-    for i in range(2):
-        d.line([(x + i * 6, 2), (x + i * 6 - size // 3, size - 3)], fill=(235, 248, 255, 255), width=1)
+    d.rectangle([0, 0, size - 1, size - 1], outline=(220, 240, 255, 255))
     return img
 
 
@@ -203,7 +198,7 @@ def front_art():
         return (FLOOR - y) * sx
 
     # The prize door: a dark opening with a clear flap and a yellow frame, "PRIZE" above it.
-    x0, x1, y0, y1 = px(CHUTE_X - 0.2), px(CHUTE_X + 0.2), py(0.5), py(0.16)
+    x0, x1, y0, y1 = px(CHUTE_X - 0.2), px(CHUTE_X + 0.2), py(0.44), py(0.12)
     d.rounded_rectangle([x0 - 8, y0 - 8, x1 + 8, y1 + 8], radius=10, fill=YELLOW + (255,))
     d.rounded_rectangle([x0, y0, x1, y1], radius=6, fill=(14, 12, 18, 255))
     d.rectangle([x0 + 6, y0 + 6, x1 - 6, y0 + 10], fill=(90, 90, 110, 255))
@@ -212,7 +207,7 @@ def front_art():
     tw = d.textlength(t, font=f)
     d.text(((x0 + x1) / 2 - tw / 2, y0 - 36), t, font=f, fill=WHITE + (255,), stroke_width=2, stroke_fill=PINK_DARK + (255,))
     # The coin plate on the right.
-    cx0, cx1, cy0, cy1 = px(0.45), px(0.75), py(0.55), py(0.2)
+    cx0, cx1, cy0, cy1 = px(0.45), px(0.75), py(0.5), py(0.16)
     d.rounded_rectangle([cx0, cy0, cx1, cy1], radius=8, fill=(190, 192, 200, 255), outline=(120, 122, 130, 255), width=3)
     d.rectangle([(cx0 + cx1) / 2 - 3, cy0 + 16, (cx0 + cx1) / 2 + 3, cy0 + 44], fill=(20, 20, 24, 255))
     d.rounded_rectangle([cx0 + 16, cy1 - 44, cx1 - 16, cy1 - 14], radius=4, fill=(30, 30, 36, 255))
@@ -321,19 +316,24 @@ def roof_side_art():
 
 
 def ceiling_art():
-    img = Image.new("RGBA", (64, 64), (30, 26, 36, 255))
+    """A light ceiling with a grid of small round lamps."""
+    img = Image.new("RGBA", (64, 64), (226, 222, 232, 255))
     d = ImageDraw.Draw(img)
-    for x in (12, 30, 48):  # strip lights
-        d.rectangle([x, 4, x + 4, 59], fill=(255, 250, 230, 255))
+    for i in range(4):
+        for j in range(4):
+            cx, cy = 8 + i * 16, 8 + j * 16
+            d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(255, 252, 220, 255), outline=(190, 186, 196, 255))
     return img
 
 
-def chute_wall():
-    """Clear plastic with a yellow top edge and "GET!" on it."""
+def chute_wall(text=True):
+    """Clear plastic with a yellow top edge, and "GET!" on the one facing the players."""
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 63, 63], outline=(230, 240, 255, 255))
     d.rectangle([0, 0, 63, 7], fill=YELLOW + (255,))
+    if not text:
+        return img
     f = font(14)
     tw = d.textlength("GET!", font=f)
     d.text((32 - tw / 2, 24), "GET!", font=f, fill=(255, 80, 120, 255), stroke_width=1, stroke_fill=WHITE + (255,))
@@ -385,6 +385,7 @@ def cabinet():
     roof_side = t("roof_side", tex("crane_roof_side", img))
     ceiling = t("ceiling", tex("crane_ceiling", ceiling_art()))
     chute = t("chute", tex("crane_chute", chute_wall(), clear=True))
+    chute_side = t("chute_side", tex("crane_chute_side", chute_wall(False), clear=True))
 
     # Lower cabinet, with a dark kick plate.
     m.box(-HALF, 0.05, BACK, HALF, FLOOR, FRONT + 0.05, body,
@@ -394,8 +395,9 @@ def cabinet():
     # (Below the case floor, so the felt, the chute's hole and the claw's mark on it show.)
     m.box(-HALF - 0.01, FLOOR - 0.06, BACK - 0.01, HALF + 0.01, FLOOR - 0.002, FRONT + 0.06, white)
     # The control deck sticking out in front, its two dome buttons on top.
-    m.box(-0.62, FLOOR - 0.16, FRONT + 0.05, 0.62, FLOOR - 0.02, DECK_FRONT, dark, faces={"up": (deck, deck_uv)})
-    m.box(-0.63, FLOOR - 0.18, DECK_FRONT - 0.01, 0.63, FLOOR - 0.01, DECK_FRONT + 0.01, steel)
+    # (Thin, so it doesn't hide the prize door and the coin plate under it.)
+    m.box(-0.62, FLOOR - 0.08, FRONT + 0.05, 0.62, FLOOR - 0.02, DECK_FRONT, dark, faces={"up": (deck, deck_uv)})
+    m.box(-0.63, FLOOR - 0.085, DECK_FRONT - 0.01, 0.63, FLOOR - 0.015, DECK_FRONT + 0.01, steel)
     # The chrome rings the buttons sit in (the buttons are their own models, so they can be pressed in and lit).
     for bx in (BUTTON_1, BUTTON_2):
         for r in (0, 45):
@@ -424,8 +426,8 @@ def cabinet():
     # The chute: clear walls on its two inner sides with a yellow top, round the hole in the floor.
     x0, x1 = CHUTE_X - CHUTE / 2, CHUTE_X + CHUTE / 2
     z0, z1 = CHUTE_Z - CHUTE / 2, CHUTE_Z + CHUTE / 2
-    m.box(x1, FLOOR, z0, x1 + 0.015, FLOOR + 0.24, z1, chute, skip=("up", "down"))
-    m.box(x0, FLOOR, z0 - 0.015, x1 + 0.015, FLOOR + 0.24, z0, chute, skip=("up", "down"))
+    m.box(x1, FLOOR, z0, x1 + 0.015, FLOOR + 0.24, z1, chute_side, skip=("up", "down"))
+    m.box(x0, FLOOR, z0 - 0.015, x1 + 0.015, FLOOR + 0.24, z0, chute_side, faces={"south": chute}, skip=("up", "down"))
     m.save("crane_cabinet")
 
 

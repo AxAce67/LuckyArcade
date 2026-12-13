@@ -51,7 +51,9 @@ final class CraneMachine extends Machine {
      */
     private static final int PER_PRESS = 4;
     private static final int PRIZES = 7;
-    private static final float PRIZE = 0.38f;
+    private static final float PRIZE = 0.46f;
+    /** How far under the claw's hub a held prize's bottom hangs. */
+    private static final float HANG = 0.5f;
     private static final float CLAW_LOW = FLOOR + 0.3f;
 
     /** RIGHT and BACK: the claw moving; WAIT: stopped after button 1, waiting for button 2. */
@@ -204,9 +206,10 @@ final class CraneMachine extends Machine {
         button1 = clickable(plugin, at(w, BUTTON_1, FLOOR - 0.5f, 0.45f), 0.4f, 0.65f);
         button2 = clickable(plugin, at(w, BUTTON_2, FLOOR - 0.5f, 0.45f), 0.4f, 0.65f);
         // In front of the sign on the roof (the model's sign box comes out to z 0.25).
-        board = text(plugin, at(w, 0, 2.4f, 0.27f), 0.5f);
+        // In the dark panel of the sign over the glass (2.35 to 2.8 in the model).
+        board = text(plugin, at(w, 0, 2.47f, 0.27f), 0.4f);
         board.setBillboard(Display.Billboard.FIXED);
-        board.setTransformation(item(new Vector3f(), 0.5f));
+        board.setTransformation(item(new Vector3f(), 0.4f));
         board.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         board.setShadowed(true);
         prizes.clear();
@@ -237,7 +240,7 @@ final class CraneMachine extends Machine {
         boolean down = (state == State.RIGHT || state == State.BACK) && !auto && now - held <= HOLD_GAP && held > holdStart;
         for (int n = 1; n <= 2; n++) {
             boolean on = active == n;
-            int light = !on ? 5 : down || state == State.IDLE || (now / 8) % 2 == 0 ? 15 : 9;
+            int light = !on ? 10 : down || state == State.IDLE || (now / 8) % 2 == 0 ? 15 : 12;
             boolean in = on && down;
             ItemDisplay cap = n == 1 ? cap1 : cap2;
             BlockDisplay flat = n == 1 ? plainButton1 : plainButton2;
@@ -302,7 +305,7 @@ final class CraneMachine extends Machine {
             z = (float) r.nextDouble(MIN_Z + 0.1, MAX_Z - 0.1);
             if (inChute(x, z, 0.25f)) continue;
             boolean clear = true;
-            for (Prize o : prizes) if (Math.hypot(o.x - x, o.z - z) < 0.34) clear = false;
+            for (Prize o : prizes) if (Math.hypot(o.x - x, o.z - z) < PRIZE * 0.9f) clear = false;
             if (clear) break;
         }
         ItemDisplay d = itemDisplay(plugin, at, look(p), prizeAt(x, drop ? CEILING - 0.4f : FLOOR, z));
@@ -593,7 +596,7 @@ final class CraneMachine extends Machine {
         double when = -1;
         attached = held;
         if (held != null) {
-            glide(held.display, prizeAt(clawX, clawY - 0.45f, clawZ), up);
+            glide(held.display, prizeAt(clawX, clawY - HANG, clawZ), up);
             double q = Grip.quality(Math.hypot(held.x - clawX, held.z - clawZ), GRAB);
             if (ThreadLocalRandom.current().nextDouble() < Grip.slip(q, s.dropChance(), held.prize.heavy())) {
                 when = ThreadLocalRandom.current().nextDouble();
@@ -608,7 +611,7 @@ final class CraneMachine extends Machine {
                 slippedThisGo = true;
                 // Where the claw is at that moment: still over the spot, or part way to the chute.
                 float t = at <= up ? 0 : (at - up) / (float) across;
-                float y = at <= up ? FLOOR + (CEILING - 0.65f - FLOOR) * at / up : CEILING - 0.65f;
+                float y = at <= up ? FLOOR + (CEILING - 0.2f - HANG - FLOOR) * at / up : CEILING - 0.2f - HANG;
                 float x = fromX + (CHUTE_X - fromX) * t + (float) ThreadLocalRandom.current().nextDouble(-0.05, 0.05);
                 float z = fromZ + (CHUTE_Z - fromZ) * t + (float) ThreadLocalRandom.current().nextDouble(-0.05, 0.05);
                 land(plugin, fell, x, z, y, 3);
@@ -666,7 +669,7 @@ final class CraneMachine extends Machine {
         clawZ = CHUTE_Z;
         moveClaw(ticks);
         // What it holds goes with it, even one that will slip on the way: until then it hangs from the claw.
-        if (attached != null) glide(attached.display, prizeAt(clawX, clawY - 0.45f, clawZ), ticks);
+        if (attached != null) glide(attached.display, prizeAt(clawX, clawY - HANG, clawZ), ticks);
         later(plugin, () -> {
             if (my != go || !spawned()) return;
             open = true;
@@ -674,7 +677,7 @@ final class CraneMachine extends Machine {
             // Still held (it did not slip on the way): it drops into the chute.
             Prize carried = attached;
             attached = null;
-            if (carried != null && prizes.contains(carried)) land(plugin, carried, CHUTE_X, CHUTE_Z, clawY - 0.45f, 4);
+            if (carried != null && prizes.contains(carried)) land(plugin, carried, CHUTE_X, CHUTE_Z, clawY - HANG, 4);
             later(plugin, () -> {
                 if (my != go || !spawned()) return;
                 World w = board.getWorld();
