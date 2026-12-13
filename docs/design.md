@@ -74,6 +74,17 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
   5. カウンターから 3 ブロック以上離れても終わる。
 - **チケット**: `点数 × 1 点あたりのチケット`（初期 1 枚）。
 
+### 4. バスケット（`basket`）
+
+- **台**: 手前から奥へ伸びるレーンの両側にネットがあり、奥にゴールとボードがある。
+- **遊び方**:
+  1. 台の前を右クリックして料金を払うと、40 秒のゲームが始まる。
+  2. ゴールの方を見てクリック（左でも右でもよい）でボールを投げる。視線の向きにそのまま飛ぶので、上を向くほど高い弧になる。
+  3. 1 本 2 点。最後の 15 秒（短い設定では 3 分の 1）はゴールが左右に動き、1 本 3 点になる。
+  4. ボールはボードやリングに当たって跳ね返り、レーンに落ちると手前へ転がって戻る。
+  5. 台から 3 ブロック以上離れても終わる。
+- **チケット**: `点数 × 1 点あたりのチケット`（初期 1 枚）。
+
 ## 景品カウンター（`counter`）
 
 - **台**: 棚に景品が並ぶカウンター。右クリックで景品のメニューを開く。
@@ -97,7 +108,7 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
 | `/arcade prizes` | 景品メニュー（設定で許すとき） | `luckyarcade.play` |
 | `/arcade top [game]` | ハイスコア | `luckyarcade.play` |
 | `/arcade odds` | 料金、チケットの出方、UFO キャッチャーの取れる確率の目安 | `luckyarcade.play` |
-| `/arcade place <crane\|mole\|shooting\|counter>` | 台を置く | `luckyarcade.admin` |
+| `/arcade place <crane\|mole\|shooting\|basket\|counter>` | 台を置く | `luckyarcade.admin` |
 | `/arcade remove` | 見ている台を消す | `luckyarcade.admin` |
 | `/arcade prize add <tickets>` | 手に持ったアイテムを景品カウンターに登録 | `luckyarcade.admin` |
 | `/arcade prize crane <weight>` | 手に持ったアイテムを UFO キャッチャーの景品に登録 | `luckyarcade.admin` |
@@ -110,7 +121,7 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
 - `language`: `auto` / `en` / `ja`
 - `games.<game>.price`: 1 回の料金（初期: UFO キャッチャー ¥500、モグラたたき ¥100、射的 ¥100）
 - `games.<game>.seconds`: 1 回の時間
-- `games.<mole|shooting>.tickets-per-point`: 1 点あたりのチケット
+- `games.<mole|shooting|basket>.tickets-per-point`: 1 点あたりのチケット
 - `games.shooting.shots`: 弾の数
 - `games.crane.strength`, `games.crane.drop-chance`, `games.crane.radius`: つかむ強さ、落とす確率、つかめる範囲
 - `prizes-anywhere`: `/arcade prizes` をどこからでも開けるか
