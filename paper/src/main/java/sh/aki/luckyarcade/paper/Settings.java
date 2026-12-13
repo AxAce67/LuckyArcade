@@ -21,7 +21,7 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     record Video(long price, double ticketsPerPoint) {}
 
     /** The cabinet's games, and how many tickets a point is worth at first in each (their scores run very differently). */
-    static final Map<String, Double> VIDEO_GAMES = Map.of("snake", 1.0, "merge", 0.01, "bricks", 0.25, "blocks", 1.0, "dodge", 0.5);
+    static final Map<String, Double> VIDEO_GAMES = Map.of("snake", 1.0, "merge", 0.01, "bricks", 0.25, "blocks", 0.01, "dodge", 0.5);
 
     Video video(String game) {
         return video.getOrDefault(game, new Video(100, 1));
