@@ -90,10 +90,11 @@ def panel_art():
     d.rectangle([0, 0, pw, ph], fill=(24, 24, 32, 255))
     cy = ph * CONTROLS_AT
     # Rings round where the stick and the buttons stand, and a little 1P label.
-    for cx, col in ((0.3, (230, 50, 50)), (0.62, CYAN), (0.78, PINK)):
-        x = cx * pw
-        r = ph * 0.2
-        d.ellipse([x - r, cy - r, x + r, cy + r], outline=col + (255,), width=3)
+    # (The stick stands further forward than the buttons, at 0.8.)
+    for cx, at, col in ((0.3, 0.8, (230, 50, 50)), (0.62, CONTROLS_AT, CYAN), (0.78, CONTROLS_AT, PINK)):
+        x, y = cx * pw, ph * at
+        r = ph * (0.17 if at > CONTROLS_AT else 0.2)
+        d.ellipse([x - r, y - r, x + r, y + r], outline=col + (255,), width=3)
     f = font(int(ph * 0.14))
     d.text((pw * 0.06, cy - ph * 0.08), "1P", font=f, fill=YELLOW + (255,))
     return img, uv
@@ -183,12 +184,14 @@ def build():
     m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
     top = PANEL[1] - 0.04
     pz = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
-    # The stick: a black dust cover, a thin shaft and a smaller round red ball.
+    # The stick: a black dust cover, a thin shaft and a smaller round red ball. Short, and nearer the front edge than
+    # the buttons: from the stool a taller one stood in front of the bottom of the screen.
     sx = -HALF + 0.3 * 2 * HALF
-    rounded(m, sx, top, top + 0.01, pz, 0.04, black)
-    m.box(sx - 0.008, top, pz - 0.008, sx + 0.008, top + 0.1, pz + 0.008, steel)
-    rounded(m, sx, top + 0.085, top + 0.145, pz, 0.032, red)
-    m.box(sx - 0.02, top + 0.075, pz - 0.02, sx + 0.02, top + 0.155, pz + 0.02, red)
+    sz = FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
+    rounded(m, sx, top, top + 0.01, sz, 0.04, black)
+    m.box(sx - 0.008, top, sz - 0.008, sx + 0.008, top + 0.05, sz + 0.008, steel)
+    rounded(m, sx, top + 0.04, top + 0.085, sz, 0.03, red)
+    m.box(sx - 0.019, top + 0.033, sz - 0.019, sx + 0.019, top + 0.092, sz + 0.019, red)
     # Two round buttons in chrome rings.
     for frac, col in ((0.62, cyan), (0.78, pink)):
         bx = -HALF + frac * 2 * HALF
