@@ -53,7 +53,9 @@ BUTTON_Z = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
 COIN_X, COIN_Z = -HALF + 0.92 * 2 * HALF, FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
 SPEAKER = (2.03, 2.095)
 BEZEL = (0.9, 2.08)
-STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
+# The stool's top, where a seated player's hips are (the seat a little under it, as in RetroMachine.java): at this height
+# their eyes are level with the middle of the screen and their legs reach forward under the control panel.
+STOOL_TOP = 0.65
 
 BODY = (34, 20, 64)
 CYAN = (60, 220, 255)
@@ -438,7 +440,7 @@ def build():
     rounded(m, 0, STOOL_TOP - 0.11, STOOL_TOP - 0.02, STOOL_Z, 0.21, seat)
     rounded(m, 0, STOOL_TOP - 0.02, STOOL_TOP, STOOL_Z, 0.17, seat)
     m.box(-0.03, 0.03, STOOL_Z - 0.03, 0.03, STOOL_TOP - 0.14, STOOL_Z + 0.03, steel)
-    rounded(m, 0, 0.3, 0.33, STOOL_Z, 0.13, steel)
+    rounded(m, 0, 0.25, 0.28, STOOL_Z, 0.13, steel)
     rounded(m, 0, 0, 0.03, STOOL_Z, 0.17, steel)
     m.save("retro_cabinet")
 

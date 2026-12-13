@@ -54,8 +54,11 @@ final class RetroMachine extends Machine {
             new Entry("dodge", "DODGE", ScreenGame.YELLOW, DodgeGame::new));
     static final List<String> GAMES = ENTRIES.stream().map(Entry::id).toList();
     private static final float STOOL_Z = 1.35f;
-    /** The seat's height: a sitting player's hips come a little above where they ride. */
-    private static final float SEAT_Y = 0.3f;
+    /**
+     * The seat's height. A player riding it stands 0.6 under it, so their hips (0.75 up) come 0.15 over it, on the
+     * stool's top, and their eyes (1.62 up) about level with the middle of the screen.
+     */
+    private static final float SEAT_Y = 0.5f;
     private static final int COUNTDOWN = 60;
     // As in tools/draw-retro.py: the top of the control panel, the stick (its pivot), the buttons and the coin slot.
     private static final float PANEL_TOP = 0.96f;
@@ -123,8 +126,8 @@ final class RetroMachine extends Machine {
         // Without the pack: blocks.
         plain(plugin, at, Material.PURPLE_CONCRETE, new Vector3f(0, 1.275f, -0.025f), new Vector3f(1.24f, 2.55f, 0.85f));
         plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, 0.93f, 0.72f), new Vector3f(1.24f, 0.14f, 0.45f));
-        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.75f, STOOL_Z), new Vector3f(0.34f, 0.1f, 0.34f));
-        plain(plugin, at, Material.IRON_BARS, new Vector3f(0, 0.35f, STOOL_Z), new Vector3f(0.06f, 0.7f, 0.06f));
+        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.6f, STOOL_Z), new Vector3f(0.34f, 0.1f, 0.34f));
+        plain(plugin, at, Material.IRON_BARS, new Vector3f(0, 0.28f, STOOL_Z), new Vector3f(0.06f, 0.56f, 0.06f));
         screen(plugin, w);
         stick = model(plugin, at, "retro_stick", STICK, PART, new Quaternionf());
         buttons[0] = model(plugin, at, "retro_button_cyan", BUTTONS[0], PART, new Quaternionf());
@@ -136,7 +139,7 @@ final class RetroMachine extends Machine {
         parts.add(seat);
         for (float cx : new float[] {-0.3f, 0.3f}) clickable(plugin, at(w, cx, 0, 0.75f), 0.6f, 1.0f);
         // The stool can be clicked to sit down, too.
-        clickable(plugin, at(w, 0, 0, STOOL_Z), 0.5f, 0.85f);
+        clickable(plugin, at(w, 0, 0, STOOL_Z), 0.5f, 0.7f);
         // Over the cabinet: the marquee in front is a printed, lit logo now.
         sign = text(plugin, at(w, 0, 2.68f, 0.5f), 0.38f);
         sign.setBillboard(Display.Billboard.FIXED);
@@ -396,7 +399,7 @@ final class RetroMachine extends Machine {
         // Sit down facing the screen.
         Location s = seat.getLocation().clone();
         s.setYaw(yawTowardsScreen(w));
-        s.setPitch(10);
+        s.setPitch(5);
         p.teleport(s);
         seat.addPassenger(p);
         keys = null;
