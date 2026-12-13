@@ -49,3 +49,8 @@ games:
     shots: 15
     # Tickets for each point. Targets are 1, 2 or 3 points by row, a golden one 5.
     tickets-per-point: 1
+  basket:
+    price: 100
+    seconds: 40
+    # Tickets for each point. A basket is 2 points; in the last 15 seconds the hoop slides and a basket is 3.
+    tickets-per-point: 1

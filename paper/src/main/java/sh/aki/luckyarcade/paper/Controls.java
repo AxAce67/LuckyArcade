@@ -10,7 +10,7 @@ import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerInteractEvent;
 
 /**
- * How a player in a game steers it: a swing of the arm fires at the shooting gallery, or whacks a mole. Clicks on blocks while shooting are only shots, so nothing is broken by accident.
+ * How a player in a game steers it: a swing of the arm fires at the shooting gallery, whacks a mole, or throws a ball. Clicks on blocks while shooting are only shots, so nothing is broken by accident.
  */
 final class Controls implements Listener {
     private final LuckyArcadePlugin plugin;
@@ -25,12 +25,13 @@ final class Controls implements Listener {
         Machine m = plugin.machines().playedBy(e.getPlayer());
         if (m instanceof ShootingGallery gallery) gallery.shoot(plugin, e.getPlayer());
         else if (m instanceof MoleMachine mole) mole.swing(plugin, e.getPlayer());
+        else if (m instanceof BasketMachine basket) basket.throwBall(plugin, e.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() == Action.PHYSICAL) return;
         Machine m = plugin.machines().playedBy(e.getPlayer());
-        if (m instanceof ShootingGallery || m instanceof MoleMachine) e.setCancelled(true);
+        if (m instanceof ShootingGallery || m instanceof MoleMachine || m instanceof BasketMachine) e.setCancelled(true);
     }
 }
