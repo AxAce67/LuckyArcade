@@ -309,7 +309,9 @@ final class CraneMachine extends Machine {
             if (clear) break;
         }
         ItemDisplay d = itemDisplay(plugin, at, look(p), prizeAt(x, drop ? CEILING - 0.4f : FLOOR, z));
-        d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
+        // The model as it is, filling its box with its bottom on the floor: GROUND draws it small in the middle of
+        // the box, so it floated. Flat items stand up, facing the front.
+        d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
         if (drop) {
             float fx = x, fz = z;
             later(plugin, () -> glide(d, prizeAt(fx, FLOOR, fz), 8), 2);
