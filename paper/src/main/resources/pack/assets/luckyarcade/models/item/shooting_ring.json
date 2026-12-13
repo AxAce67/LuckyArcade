@@ -1,0 +1,1 @@
+{"textures":{"face":"luckyarcade:item/shooting_ring","particle":"luckyarcade:item/shooting_ring"},"display":{"fixed":{"rotation":[0,180,0],"translation":[0,0,0],"scale":[1,1,1]}},"elements":[{"from":[0.0,8.0,7.52],"to":[16.0,24.0,8.48],"faces":{"north":{"uv":[0,0,16,16],"texture":"#face"},"south":{"uv":[0,0,16,16],"texture":"#face"}}}]}

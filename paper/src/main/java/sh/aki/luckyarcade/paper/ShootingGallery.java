@@ -14,10 +14,12 @@ import org.bukkit.World;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import sh.aki.luckyarcade.core.Aim;
 import sh.aki.luckyarcade.core.Tickets;
@@ -38,6 +40,7 @@ final class ShootingGallery extends Machine {
     private static final float[] ROW_SIZE = {0.36f, 0.3f, 0.22f};
     private static final float[] ROW_SPEED = {0.025f, 0.035f, 0.05f};
     private static final int[] ROW_POINTS = {1, 2, 3};
+    private static final String[] ROW_MODEL = {"shooting_duck", "shooting_ring", "shooting_star"};
     private static final int PER_ROW = 3;
     private static final int GOLD_POINTS = 5;
     /** Ticks between shots. */
@@ -48,7 +51,9 @@ final class ShootingGallery extends Machine {
     private final class Target {
         final int row;
         final float offset;
+        /** The plain block, for players without the pack, and the drawn plate, for players with it. */
         BlockDisplay face;
+        ItemDisplay plate;
         BlockDisplay stick;
         int downUntil;
         boolean golden;
@@ -61,6 +66,10 @@ final class ShootingGallery extends Machine {
 
         float size() {
             return ROW_SIZE[row];
+        }
+
+        String model() {
+            return golden ? "shooting_gold" : ROW_MODEL[row];
         }
     }
 
@@ -100,32 +109,41 @@ final class ShootingGallery extends Machine {
 
     @Override
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
+        // The booth from the pack: curtain, striped awning and its sign, shelves with rails, the counter.
+        model(plugin, at, "shooting_booth", new Vector3f(0, 1.5f, -1.2f), 2, new Quaternionf());
+        // Two cork guns lying on the counter, pointing in.
+        for (float gx : new float[] {-0.7f, 0.7f}) {
+            model(plugin, at, "shooting_gun", new Vector3f(gx, COUNTER_TOP + 0.03f, COUNTER_Z), 1,
+                    new Quaternionf().rotationY(gx < 0 ? 0.25f : -0.25f));
+        }
+        // Without the pack: blocks.
         // Counter.
-        block(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, COUNTER_TOP / 2, COUNTER_Z), new Vector3f(3.2f, COUNTER_TOP, 0.4f));
-        block(plugin, at, Material.RED_CONCRETE, new Vector3f(0, COUNTER_TOP - 0.03f, COUNTER_Z), new Vector3f(3.26f, 0.06f, 0.46f));
+        plain(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, COUNTER_TOP / 2, COUNTER_Z), new Vector3f(3.2f, COUNTER_TOP, 0.4f));
+        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, COUNTER_TOP - 0.03f, COUNTER_Z), new Vector3f(3.26f, 0.06f, 0.46f));
         for (int i = -3; i <= 3; i++) {
-            block(plugin, at, i % 2 == 0 ? Material.WHITE_CONCRETE : Material.RED_CONCRETE, new Vector3f(i * 0.44f, 0.5f, COUNTER_Z + 0.205f),
+            plain(plugin, at, i % 2 == 0 ? Material.WHITE_CONCRETE : Material.RED_CONCRETE, new Vector3f(i * 0.44f, 0.5f, COUNTER_Z + 0.205f),
                     new Vector3f(0.44f, 0.8f, 0.01f));
         }
         // Booth: back wall, side walls, floor, an awning with stripes.
-        block(plugin, at, Material.GREEN_TERRACOTTA, new Vector3f(0, 1.4f, -2.7f), new Vector3f(3.2f, 2.8f, 0.1f));
-        block(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(-1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
-        block(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
-        block(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, 0.4f, -1.3f), new Vector3f(3.1f, 0.8f, 2.8f));
+        plain(plugin, at, Material.GREEN_TERRACOTTA, new Vector3f(0, 1.4f, -2.7f), new Vector3f(3.2f, 2.8f, 0.1f));
+        plain(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(-1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
+        plain(plugin, at, Material.SPRUCE_PLANKS, new Vector3f(1.6f, 1.4f, -1.3f), new Vector3f(0.1f, 2.8f, 2.9f));
+        plain(plugin, at, Material.DARK_OAK_PLANKS, new Vector3f(0, 0.4f, -1.3f), new Vector3f(3.1f, 0.8f, 2.8f));
         for (int i = 0; i < 8; i++) {
-            block(plugin, at, i % 2 == 0 ? Material.RED_WOOL : Material.WHITE_WOOL, new Vector3f(-1.4f + i * 0.4f, 2.85f, -1.2f),
+            plain(plugin, at, i % 2 == 0 ? Material.RED_WOOL : Material.WHITE_WOOL, new Vector3f(-1.4f + i * 0.4f, 2.85f, -1.2f),
                     new Vector3f(0.4f, 0.1f, 3.1f));
         }
         // A rail under each row.
         for (int r = 0; r < 3; r++) {
-            block(plugin, at, Material.POLISHED_BLACKSTONE, new Vector3f(0, ROW_Y[r] - ROW_SIZE[r] / 2 - 0.18f, LANE_Z + 0.1f),
+            plain(plugin, at, Material.POLISHED_BLACKSTONE, new Vector3f(0, ROW_Y[r] - ROW_SIZE[r] / 2 - 0.18f, LANE_Z + 0.1f),
                     new Vector3f(3.0f, 0.05f, 0.12f));
             for (int i = 0; i < PER_ROW; i++) {
                 Target t = new Target(r, i * (2 * HALF_RANGE / PER_ROW));
                 float s = t.size();
                 t.stick = block(plugin, at, Material.STRIPPED_OAK_WOOD, new Vector3f(0, ROW_Y[r] - s / 2 - 0.08f, LANE_Z), new Vector3f(0.04f, 0.16f, 0.04f));
-                t.face = block(plugin, at, Material.TARGET, new Vector3f(0, ROW_Y[r], LANE_Z), new Vector3f(s, s, 0.06f));
+                t.face = plain(plugin, at, Material.TARGET, new Vector3f(0, ROW_Y[r], LANE_Z), new Vector3f(s, s, 0.06f));
                 t.face.setTeleportDuration(0);
+                t.plate = model(plugin, at, t.model(), new Vector3f(0, ROW_Y[r] - s / 2, LANE_Z), s, new Quaternionf());
                 targets.add(t);
             }
         }
@@ -136,7 +154,12 @@ final class ShootingGallery extends Machine {
         board.setTransformation(item(new Vector3f(), 0.7f));
         board.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         board.setShadowed(true);
-        best = text(plugin, at(w, 0, 3.25f, -1.2f), 0.45f);
+        // The best score on the sign over the awning.
+        best = text(plugin, at(w, 0, 3.15f, 0.51f), 0.35f);
+        best.setBillboard(Display.Billboard.FIXED);
+        best.setTransformation(item(new Vector3f(), 0.35f));
+        best.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        best.setShadowed(true);
         place(0);
         showIdle(plugin);
         // The targets move all the time, so the booth looks alive.
@@ -172,6 +195,9 @@ final class ShootingGallery extends Machine {
             var face = down ? box(c, new Vector3f(s, s, 0.06f), new Vector3f(target.x, ROW_Y[target.row] - s / 2, LANE_Z), (float) -Math.PI / 2)
                     : box(c, new Vector3f(s, s, 0.06f), null, 0);
             glide(target.face, face, 2);
+            // The drawn plate turns on its hinge at the bottom.
+            Vector3f hinge = new Vector3f(target.x, ROW_Y[target.row] - s / 2, LANE_Z);
+            glide(target.plate, modelAt(hinge, s, new Quaternionf().rotationX(down ? (float) -Math.PI / 2 : 0)), 2);
             glide(target.stick, box(new Vector3f(target.x, ROW_Y[target.row] - s / 2 - 0.08f, LANE_Z), new Vector3f(0.04f, 0.16f, 0.04f), null, 0), 2);
         }
     }
@@ -189,7 +215,7 @@ final class ShootingGallery extends Machine {
         if (tick % 20 == 1) watched = !w.getNearbyPlayers(base(w), 24).isEmpty();
         if (watched || state == State.PLAYING) place(tick);
         for (Target t : targets) {
-            if (t.golden && t.downUntil <= now && ThreadLocalRandom.current().nextInt(120) == 0) setGolden(t, false);
+            if (t.golden && t.downUntil <= now && ThreadLocalRandom.current().nextInt(120) == 0) setGolden(plugin, t, false);
         }
         if (state != State.PLAYING) return;
         Player p = Bukkit.getPlayer(player);
@@ -203,14 +229,15 @@ final class ShootingGallery extends Machine {
         }
         if (ThreadLocalRandom.current().nextInt(100) == 0) {
             Target t = targets.get(ThreadLocalRandom.current().nextInt(targets.size()));
-            if (!t.golden && t.downUntil <= now) setGolden(t, true);
+            if (!t.golden && t.downUntil <= now) setGolden(plugin, t, true);
         }
         if (tick % 4 == 0) status(plugin);
     }
 
-    private void setGolden(Target t, boolean golden) {
+    private void setGolden(LuckyArcadePlugin plugin, Target t, boolean golden) {
         t.golden = golden;
         t.face.setBlock((golden ? Material.GOLD_BLOCK : Material.TARGET).createBlockData());
+        if (t.plate != null && t.plate.isValid()) t.plate.setItemStack(plugin.model(t.model()));
     }
 
     private void status(LuckyArcadePlugin plugin) {
@@ -286,14 +313,15 @@ final class ShootingGallery extends Machine {
         w.playSound(eye, Sound.ENTITY_SNOWBALL_THROW, 0.8f, 1.6f);
         w.playSound(eye, Sound.BLOCK_NOTE_BLOCK_SNARE, 0.6f, 1.8f);
         double reach = hit != null ? nearest : 6;
-        for (double s = 0.6; s < reach; s += 0.35) {
+        for (double s = 0.6; s < reach; s += 0.5) {
             w.spawnParticle(Particle.CRIT, eye.clone().add(d.clone().multiply(s)), 1, 0, 0, 0, 0);
         }
+        cork(plugin, eye.clone().add(d.clone().multiply(0.7)), d, reach - 0.7);
         if (hit != null) {
             int points = hit.golden ? GOLD_POINTS : ROW_POINTS[hit.row];
             score += points;
             hit.downUntil = now + 40;
-            if (hit.golden) setGolden(hit, false);
+            if (hit.golden) setGolden(plugin, hit, false);
             Location at = at(w, hit.x, ROW_Y[hit.row], LANE_Z + 0.1f);
             w.playSound(at, Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1.2f);
             w.spawnParticle(Particle.WAX_ON, at, 6, 0.1, 0.1, 0.05, 0);
@@ -305,6 +333,27 @@ final class ShootingGallery extends Machine {
             }, 20);
         }
         status(plugin);
+    }
+
+    /** A cork from the pack flying from {@code from} along {@code dir} for {@code length} blocks, then gone. */
+    private void cork(LuckyArcadePlugin plugin, Location from, Vector dir, double length) {
+        if (length <= 0) return;
+        Location at = from.clone();
+        at.setYaw(0);
+        at.setPitch(0);
+        ItemDisplay c = plugin.looks().packOnly(at.getWorld().spawn(at, ItemDisplay.class, i -> {
+            prepare(plugin, i);
+            i.setItemStack(plugin.model("shooting_cork"));
+            i.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+        }));
+        Vector3f to = new Vector3f((float) (dir.getX() * length), (float) (dir.getY() * length), (float) (dir.getZ() * length));
+        later(plugin, () -> {
+            if (c.isValid()) glide(c, new org.bukkit.util.Transformation(to, new Quaternionf(), new Vector3f(1), new Quaternionf()),
+                    Math.max(2, (int) Math.round(length / 1.2)));
+        }, 1);
+        later(plugin, () -> {
+            if (c.isValid()) c.remove();
+        }, 2 + Math.max(2, (int) Math.round(length / 1.2)));
     }
 
     private void end(LuckyArcadePlugin plugin) {
