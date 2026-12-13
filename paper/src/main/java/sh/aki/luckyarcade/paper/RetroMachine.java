@@ -57,6 +57,15 @@ final class RetroMachine extends Machine {
     /** The seat's height: a sitting player's hips come a little above where they ride. */
     private static final float SEAT_Y = 0.3f;
     private static final int COUNTDOWN = 60;
+    // As in tools/draw-retro.py: the top of the control panel, the stick (its pivot), the buttons and the coin slot.
+    private static final float PANEL_TOP = 0.96f;
+    private static final Vector3f STICK = new Vector3f(-0.248f, PANEL_TOP, 0.84f);
+    private static final Vector3f[] BUTTONS = {new Vector3f(0.1488f, PANEL_TOP + 0.012f, 0.73f), new Vector3f(0.3472f, PANEL_TOP + 0.012f, 0.73f)};
+    private static final Vector3f COIN = new Vector3f(0.5208f, PANEL_TOP, 0.5375f);
+    /** The moving parts are drawn 8 times their size. */
+    private static final float PART = 1 / 8f;
+    private static final float TILT = 0.35f;
+    private static final float PRESS = 0.016f;
 
     /** IDLE: nobody on the stool, the demo runs. SEATED: someone sits, the menu waits for them to pick and start. */
     private enum State { IDLE, SEATED, COUNTDOWN, PLAYING, OVER }
@@ -65,6 +74,8 @@ final class RetroMachine extends Machine {
     private MapView view;
     private GlowItemFrame frame;
     private ItemDisplay seat;
+    private ItemDisplay stick;
+    private final ItemDisplay[] buttons = new ItemDisplay[2];
     private TextDisplay sign;
     private TextDisplay best;
     private State state = State.IDLE;
@@ -113,6 +124,9 @@ final class RetroMachine extends Machine {
         plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.75f, STOOL_Z), new Vector3f(0.34f, 0.1f, 0.34f));
         plain(plugin, at, Material.IRON_BARS, new Vector3f(0, 0.35f, STOOL_Z), new Vector3f(0.06f, 0.7f, 0.06f));
         screen(plugin, w);
+        stick = model(plugin, at, "retro_stick", STICK, PART, new Quaternionf());
+        buttons[0] = model(plugin, at, "retro_button_cyan", BUTTONS[0], PART, new Quaternionf());
+        buttons[1] = model(plugin, at, "retro_button_pink", BUTTONS[1], PART, new Quaternionf());
         seat = w.spawn(at(w, 0, SEAT_Y, STOOL_Z), ItemDisplay.class, d -> {
             prepare(plugin, d);
             d.setRotation(yawTowardsScreen(w), 0);
@@ -416,6 +430,7 @@ final class RetroMachine extends Machine {
     private void startGame(LuckyArcadePlugin plugin, Player p) {
         if (state != State.SEATED) return;
         if (!plugin.charge(p, price(plugin).price())) return;
+        dropCoin(plugin);
         Entry e = chosen();
         game = e.id().equals("snake") ? new SnakeGame(ThreadLocalRandom.current(), hiScore(plugin, "snake"), false)
                 : e.make().apply(ThreadLocalRandom.current());
@@ -428,10 +443,46 @@ final class RetroMachine extends Machine {
         sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game." + e.id()), "name", MiniText.escape(playerName))));
     }
 
+    /**
+     * The stick leans the way the movement keys push it (W away from the player, towards the screen), and a button sinks
+     * and lights while its key is down: the cyan one Space, the pink one sneak. {@code null}: everything let go.
+     */
+    private void moveControls(org.bukkit.Input in) {
+        float fz = in == null ? 0 : (in.isForward() ? -1 : 0) + (in.isBackward() ? 1 : 0);
+        float fx = in == null ? 0 : (in.isRight() ? 1 : 0) + (in.isLeft() ? -1 : 0);
+        // Leaning the top towards -z is a turn about x by minus the angle; towards +x, about z by minus the angle.
+        Quaternionf lean = new Quaternionf().rotateX(TILT * fz).rotateZ(-TILT * fx);
+        glide(stick, modelAt(STICK, PART, lean), 2);
+        boolean[] down = {in != null && in.isJump(), in != null && in.isSneak()};
+        for (int i = 0; i < 2; i++) {
+            ItemDisplay b = buttons[i];
+            if (b == null || !b.isValid()) continue;
+            glide(b, modelAt(new Vector3f(BUTTONS[i]).sub(0, down[i] ? PRESS : 0, 0), PART, new Quaternionf()), 1);
+            b.setBrightness(down[i] ? new Display.Brightness(15, 15) : null);
+        }
+    }
+
+    /** A coin drops into the slot on the panel, with a clink, when a game is paid for. */
+    private void dropCoin(LuckyArcadePlugin plugin) {
+        if (!spawned()) return;
+        World w = sign.getWorld();
+        Location at = base(w);
+        ItemDisplay coin = model(plugin, at, "retro_coin", new Vector3f(COIN).add(0, 0.09f, 0), PART, new Quaternionf());
+        coin.setBrightness(new Display.Brightness(15, 15));
+        w.playSound(at(w, COIN.x, COIN.y, COIN.z), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.8f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> glide(coin, modelAt(new Vector3f(COIN).add(0, -0.03f, 0), PART, new Quaternionf()), 4), 2);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            parts.remove(coin);
+            coin.remove();
+            if (spawned()) w.playSound(at(w, COIN.x, COIN.y, COIN.z), Sound.BLOCK_CHAIN_PLACE, 0.8f, 1.6f);
+        }, 7);
+    }
+
     /** The keys changed: in the menu W and S choose and Space starts; in a game, each key going down goes to it. */
     void input(LuckyArcadePlugin plugin, Player p, org.bukkit.Input in, org.bukkit.Input was) {
         if (!p.getUniqueId().equals(player)) return;
         keys = in;
+        moveControls(in);
         if (state == State.SEATED) {
             int move = (in.isBackward() && !was.isBackward() || in.isRight() && !was.isRight() ? 1 : 0)
                     - (in.isForward() && !was.isForward() || in.isLeft() && !was.isLeft() ? 1 : 0);
@@ -504,6 +555,7 @@ final class RetroMachine extends Machine {
         state = State.IDLE;
         game = null;
         keys = null;
+        moveControls(null);
         Player p = who == null ? null : Bukkit.getPlayer(who);
         if (p != null && seat != null && seat.getPassengers().contains(p)) seat.removePassenger(p);
         showIdle(plugin);
@@ -532,6 +584,9 @@ final class RetroMachine extends Machine {
         task = null;
         frame = null;
         seat = null;
+        stick = null;
+        buttons[0] = null;
+        buttons[1] = null;
         sign = null;
         best = null;
         state = State.IDLE;

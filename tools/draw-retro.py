@@ -30,6 +30,14 @@ PANEL = (0.86, 1.0)  # the control panel's front and back heights
 PANEL_Z = 0.95
 CONTROLS_AT = 0.6  # how far from the back of the panel's top to its front the stick and buttons stand
 STOOL_Z = 1.35
+# As in RetroMachine.java: the stick (nearer the front: from the stool a stick further back stood in front of the bottom
+# of the screen), the two buttons, the coin slot, and the speaker between the screen and the marquee.
+TOP = PANEL[1] - 0.04
+STICK_X, STICK_Z = -HALF + 0.3 * 2 * HALF, FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
+BUTTON_X = (-HALF + 0.62 * 2 * HALF, -HALF + 0.78 * 2 * HALF)
+BUTTON_Z = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
+COIN_X, COIN_Z = -HALF + 0.92 * 2 * HALF, FACE - 0.1 + 0.25 * (PANEL_Z - (FACE - 0.1))
+SPEAKER = (2.03, 2.095)
 STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
 
 BODY = (34, 20, 64)
@@ -40,27 +48,48 @@ BLACK = (14, 12, 18)
 
 
 def side_art():
-    """The side: deep purple, a cyan and pink neon zigzag, a grid of stars."""
+    """The side: a night sky with stars, a striped setting sun over dark hills, a neon grid floor running off to it,
+    ARCADE written down the top, and neon edging."""
     w, h = FACE + 0.4 - BACK, MARQUEE[1]
     img, d, (pw, ph), uv = picture(w, h, 512)
-    for y in range(int(ph)):
-        t = y / ph
-        d.line([(0, y), (pw, y)], fill=(int(120 - 70 * t), int(50 - 20 * t), int(190 - 80 * t), 255))
+    horizon = ph * 0.62
+    for y in range(int(horizon)):
+        t = y / horizon
+        d.line([(0, y), (pw, y)], fill=(int(30 + 90 * t), int(14 + 20 * t), int(80 + 70 * t), 255))
     rnd = random.Random(8)
-    for _ in range(90):
-        x, y = rnd.uniform(0, pw), rnd.uniform(0, ph * 0.55)
+    for _ in range(70):
+        x, y = rnd.uniform(0, pw), rnd.uniform(ph * 0.12, horizon * 0.7)
         r = rnd.choice((1, 1, 2))
         d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 255))
-    # Two neon zigzags across the middle, and a sunset of stripes low down.
-    pts = []
-    for i in range(9):
-        pts.append((i * pw / 8, ph * (0.6 if i % 2 == 0 else 0.48)))
-    d.line(pts, fill=CYAN + (255,), width=10)
-    d.line([(x, y + 26) for x, y in pts], fill=PINK + (255,), width=10)
-    for k in range(5):
-        y = ph * (0.78 + k * 0.04)
-        d.rectangle([0, y, pw, y + ph * 0.018], fill=(255, 150 - k * 20, 60 + k * 20, 255))
-    # Neon edging all round.
+    # The sun: orange to pink down it, cut by dark stripes in its lower half.
+    sx, sy, sr = pw * 0.5, horizon, pw * 0.3
+    for y in range(int(sy - sr), int(sy)):
+        t = (y - (sy - sr)) / sr
+        half = math.sqrt(max(0, sr * sr - (y - sy) ** 2))
+        if t > 0.5 and int((t - 0.5) * 30) % 3 == 0:
+            continue
+        d.line([(sx - half, y), (sx + half, y)], fill=(255, int(200 - 130 * t), int(60 + 110 * t), 255))
+    # Dark hills against it.
+    hills = [(0, horizon)]
+    for k in range(9):
+        hills.append((k * pw / 8, horizon - (rnd.uniform(0.03, 0.09) if k % 2 else 0.01) * ph))
+    hills.append((pw, horizon))
+    d.polygon(hills, fill=(40, 16, 60, 255))
+    # The floor: deep purple with a neon grid running to the horizon.
+    d.rectangle([0, horizon, pw, ph], fill=(26, 8, 44, 255))
+    for k in range(-8, 9):
+        d.line([(pw / 2 + k * pw * 0.03, horizon), (pw / 2 + k * pw * 0.22, ph)], fill=PINK + (255,), width=3)
+    y, step = horizon, ph * 0.012
+    while y < ph:
+        d.line([(0, y), (pw, y)], fill=PINK + (255,), width=3)
+        step *= 1.45
+        y += step
+    d.line([(0, horizon), (pw, horizon)], fill=CYAN + (255,), width=4)
+    # ARCADE across the top, in neon.
+    f = font(int(ph * 0.075))
+    text = "ARCADE"
+    tw = d.textlength(text, font=f)
+    d.text(((pw - tw) / 2, ph * 0.03), text, font=f, fill=CYAN + (255,), stroke_width=3, stroke_fill=PINK + (255,))
     d.rectangle([0, 0, pw - 1, ph - 1], outline=CYAN + (255,), width=6)
     return img, uv
 
@@ -97,7 +126,54 @@ def panel_art():
         d.ellipse([x - r, y - r, x + r, y + r], outline=col + (255,), width=3)
     f = font(int(ph * 0.14))
     d.text((pw * 0.06, cy - ph * 0.08), "1P", font=f, fill=YELLOW + (255,))
+    # The five games, as little pictures in boxes along the back (left of the coin slot).
+    size = ph * 0.2
+    y0 = ph * 0.08
+    for k, draw in enumerate((icon_snake, icon_merge, icon_bricks, icon_blocks, icon_dodge)):
+        x0 = pw * 0.05 + k * size * 1.25
+        d.rectangle([x0, y0, x0 + size, y0 + size], fill=(8, 8, 14, 255), outline=(90, 90, 120, 255), width=2)
+        draw(d, x0 + 3, y0 + 3, size - 6)
     return img, uv
+
+
+def icon_snake(d, x, y, s):
+    c = s / 6
+    for i, (cx, cy) in enumerate(((1, 1), (2, 1), (3, 1), (4, 1), (4, 2), (4, 3), (3, 3), (2, 3))):
+        d.rectangle([x + cx * c, y + cy * c, x + (cx + 1) * c - 1, y + (cy + 1) * c - 1], fill=(150, 255, 120, 255) if i == 0 else (80, 220, 90, 255))
+    d.ellipse([x + 1.2 * c, y + 4.2 * c, x + 1.9 * c, y + 4.9 * c], fill=(230, 40, 40, 255))
+
+
+def icon_merge(d, x, y, s):
+    c = s / 2
+    for k, (col, n) in enumerate((((238, 228, 218), "2"), ((237, 224, 200), "4"), ((242, 177, 121), "8"), ((246, 124, 95), "16"))):
+        tx, ty = x + (k % 2) * c, y + (k // 2) * c
+        d.rectangle([tx + 1, ty + 1, tx + c - 2, ty + c - 2], fill=col + (255,))
+        f = font(int(c * 0.5))
+        tw = d.textlength(n, font=f)
+        d.text((tx + (c - tw) / 2, ty + c * 0.2), n, font=f, fill=(90, 80, 70, 255))
+
+
+def icon_bricks(d, x, y, s):
+    c = s / 4
+    for row, col in enumerate(((230, 40, 40), (255, 140, 40), (255, 214, 60))):
+        for k in range(4):
+            d.rectangle([x + k * c + 1, y + row * c * 0.6 + 1, x + (k + 1) * c - 1, y + (row + 1) * c * 0.6 - 1], fill=col + (255,))
+    d.rectangle([x + s * 0.45, y + s * 0.65, x + s * 0.55, y + s * 0.75], fill=(255, 255, 255, 255))
+    d.rectangle([x + s * 0.3, y + s * 0.9, x + s * 0.7, y + s], fill=(245, 245, 245, 255))
+
+
+def icon_blocks(d, x, y, s):
+    c = s / 4
+    for cx, cy, col in ((1, 0, (160, 80, 240)), (0, 1, (160, 80, 240)), (1, 1, (160, 80, 240)), (2, 1, (160, 80, 240)),
+                        (0, 3, (60, 220, 255)), (1, 3, (60, 220, 255)), (2, 3, (60, 220, 255)), (3, 3, (60, 220, 255)),
+                        (3, 2, (255, 214, 60)), (2, 2, (255, 214, 60))):
+        d.rectangle([x + cx * c + 1, y + cy * c + 1, x + (cx + 1) * c - 1, y + (cy + 1) * c - 1], fill=col + (255,))
+
+
+def icon_dodge(d, x, y, s):
+    for rx, ry, r in ((0.2, 0.15, 0.12), (0.7, 0.3, 0.1), (0.4, 0.5, 0.09)):
+        d.ellipse([x + (rx - r) * s, y + (ry - r) * s, x + (rx + r) * s, y + (ry + r) * s], fill=(140, 110, 90, 255))
+    d.polygon([(x + s * 0.5, y + s * 0.7), (x + s * 0.35, y + s), (x + s * 0.65, y + s)], fill=CYAN + (255,))
 
 
 def coin_door():
@@ -123,6 +199,16 @@ def coin_door():
         d.rectangle([x - 3, dy0 + 28, x + 3, dy0 + 68], fill=(20, 6, 6, 255))
     d.rectangle([0, ph - 10, pw, ph], fill=CYAN + (255,))
     return img, uv
+
+
+def speaker():
+    """A dark grille of little holes."""
+    img = Image.new("RGBA", (64, 8))
+    for y in range(8):
+        for x in range(64):
+            hole = x % 3 == 1 and y % 3 == 1
+            img.putpixel((x, y), (6, 6, 10, 255) if hole else (46, 44, 58, 255))
+    return img
 
 
 def rounded(m, cx, y0, y1, cz, r, t):
@@ -151,6 +237,8 @@ def build():
     img, door_uv = coin_door()
     door = t("door", tex("retro_door", img))
     seat = t("seat", tex("retro_seat", gloss((200, 30, 60), 16, 7)))
+    slot = t("slot", tex("retro_slot", solid((255, 60, 50), 16, 3)))
+    grille = t("grille", tex("retro_grille", speaker()))
 
     # The body: from the back up to under the marquee, as deep as the screen's face.
     # (Its face sits well back from the screen: the map in an invisible frame lies close to the wall, and two surfaces
@@ -184,19 +272,22 @@ def build():
     m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
     top = PANEL[1] - 0.04
     pz = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
-    # The stick: a black dust cover, a thin shaft and a smaller round red ball. Short, and nearer the front edge than
-    # the buttons: from the stool a taller one stood in front of the bottom of the screen.
-    sx = -HALF + 0.3 * 2 * HALF
-    sz = FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
-    rounded(m, sx, top, top + 0.01, sz, 0.04, black)
-    m.box(sx - 0.008, top, sz - 0.008, sx + 0.008, top + 0.05, sz + 0.008, steel)
-    rounded(m, sx, top + 0.04, top + 0.085, sz, 0.03, red)
-    m.box(sx - 0.019, top + 0.033, sz - 0.019, sx + 0.019, top + 0.092, sz + 0.019, red)
-    # Two round buttons in chrome rings.
-    for frac, col in ((0.62, cyan), (0.78, pink)):
-        bx = -HALF + frac * 2 * HALF
-        rounded(m, bx, top, top + 0.012, pz, 0.045, steel)
-        rounded(m, bx, top + 0.012, top + 0.04, pz, 0.033, col)
+    # The stick's dust cover and the buttons' chrome rings; the stick and the button caps are models of their own,
+    # moved as the player presses keys (retro_stick, retro_button_cyan, retro_button_pink).
+    rounded(m, STICK_X, top, top + 0.01, STICK_Z, 0.04, black)
+    for x in BUTTON_X:
+        rounded(m, x, top, top + 0.012, pz, 0.045, steel)
+    # A coin slot at the back right of the panel: a chrome plate with a lit red slot.
+    m.box(COIN_X - 0.05, top, COIN_Z - 0.035, COIN_X + 0.05, top + 0.01, COIN_Z + 0.035, steel)
+    m.box(COIN_X - 0.025, top + 0.001, COIN_Z - 0.008, COIN_X + 0.025, top + 0.012, COIN_Z + 0.008, slot)
+    # Over the screen, under the marquee: a speaker grille between two little lamps.
+    m.box(-0.42, SPEAKER[0], FACE + 0.031, 0.42, SPEAKER[1], FACE + 0.045, grille)
+    for x, col in ((-0.5, cyan), (0.5, pink)):
+        m.box(x - 0.03, SPEAKER[0] + 0.01, FACE + 0.031, x + 0.03, SPEAKER[1] - 0.01, FACE + 0.06, col)
+    # Neon along the top and bottom of each side, joining the front and back edges.
+    for x0 in (-HALF - 0.01, HALF - 0.02):
+        m.box(x0, MARQUEE[1] - 0.03, BACK + 0.04, x0 + 0.03, MARQUEE[1], FACE - 0.05, cyan)
+        m.box(x0, 0, BACK + 0.04, x0 + 0.03, 0.03, FACE - 0.05, pink)
     # The stool in front: a round-ish seat on a chrome pole and a foot.
     # A thick round cushion with a chrome band under it, a pole, a foot ring and a round foot.
     rounded(m, 0, STOOL_TOP - 0.14, STOOL_TOP - 0.11, STOOL_Z, 0.2, steel)
@@ -208,6 +299,45 @@ def build():
     m.save("retro_cabinet")
 
 
+# The moving parts, drawn 8 times their size (shown at scale 1/8) round where they pivot: the stick at the bottom of
+# its shaft, a button cap at the top of its ring.
+PART = 8
+
+
+def stick():
+    m = Model(16)
+    red = m.t("red", tex("retro_red", gloss((220, 40, 40), 16, 5)))
+    steel = m.t("steel", tex("retro_chrome", chrome(32)))
+    k = PART
+    m.box(-0.008 * k, 0, -0.008 * k, 0.008 * k, 0.05 * k, 0.008 * k, steel)
+    rounded(m, 0, 0.04 * k, 0.085 * k, 0, 0.03 * k, red)
+    m.box(-0.019 * k, 0.033 * k, -0.019 * k, 0.019 * k, 0.092 * k, 0.019 * k, red)
+    m.save("retro_stick")
+
+
+def button(name, colour):
+    m = Model(16)
+    cap = m.t("cap", tex("retro_" + name, solid(colour, 16, 3)))
+    k = PART
+    rounded(m, 0, 0, 0.028 * k, 0, 0.033 * k, cap)
+    m.save("retro_button_" + name)
+
+
+def coin():
+    m = Model(16)
+    gold = m.t("gold", tex("retro_coin", gloss((255, 200, 60), 16, 9)))
+    k = PART
+    # Standing on its edge, facing the front, to drop into the slot.
+    m.box(-0.022 * k, -0.022 * k, -0.004 * k, 0.022 * k, 0.022 * k, 0.004 * k, gold)
+    m.box(-0.015 * k, -0.03 * k, -0.0035 * k, 0.015 * k, 0.03 * k, 0.0035 * k, gold)
+    m.box(-0.03 * k, -0.015 * k, -0.0036 * k, 0.03 * k, 0.015 * k, 0.0036 * k, gold)
+    m.save("retro_coin")
+
+
 if __name__ == "__main__":
     build()
+    stick()
+    button("cyan", CYAN)
+    button("pink", PINK)
+    coin()
     print("retro model written")
