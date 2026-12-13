@@ -377,6 +377,18 @@ final class RetroMachine extends Machine {
         seatedAgain(plugin);
     }
 
+    /**
+     * What the chosen game is: on the sign over the screen (the screen's font has no Japanese), its name and what it is
+     * about; in the action bar, how to play it.
+     */
+    private void explain(LuckyArcadePlugin plugin, Player p) {
+        String id = chosen().id();
+        if (spawned()) {
+            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id), "about", sign(plugin, "about." + id))));
+        }
+        p.sendActionBar(plugin.lang().get(p, "retro.controls", Lang.tag("how", plugin.lang().raw(p, "how." + id))));
+    }
+
     /** Sitting and not playing: the menu, and how to start. */
     private void seatedAgain(LuckyArcadePlugin plugin) {
         Player p = player == null ? null : Bukkit.getPlayer(player);
@@ -385,7 +397,7 @@ final class RetroMachine extends Machine {
         stateTick = Bukkit.getCurrentTick();
         game = null;
         plugin.lang().send(p, "retro.seated");
-        sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game.retro"), "name", MiniText.escape(playerName))));
+        explain(plugin, p);
         if (spawned()) {
             drawMenu(plugin, 0);
             send(sign.getWorld());
@@ -416,6 +428,7 @@ final class RetroMachine extends Machine {
                     - (in.isForward() && !was.isForward() || in.isLeft() && !was.isLeft() ? 1 : 0);
             if (move != 0) {
                 choice = Math.floorMod(choice + move, ENTRIES.size());
+                explain(plugin, p);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.6f);
                 drawMenu(plugin, Bukkit.getCurrentTick() - stateTick);
                 send(p.getWorld());
