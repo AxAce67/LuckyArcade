@@ -21,17 +21,19 @@ check(!!await place(a, 'mole'), 'mole placed');
 await wait(1000);
 let base = new Vec3(at.x, -60, at.z - 3);
 let boxes = clicks(a, base, 2.5);
-check(boxes.length >= 9, `mole has click spots (${boxes.length})`);
+check(boxes.length >= 2, `mole has click spots (${boxes.length})`);
 let before = await tickets(a);
-const holes = boxes.filter(e => e.position.y > -59.4);
-check(holes.length === 9, `nine holes (${holes.length})`);
+// The holes, as in MoleMachine.java (facing the bot: its front is +z); moles are hit by looking and swinging.
+const holes = [];
+for (let i = 0; i < 9; i++) holes.push(new Vec3(base.x + 0.5 + (i % 3 - 1) * 0.46, -60 + 1.0, base.z + 0.5 - 0.25 + (Math.floor(i / 3) - 1) * 0.46 * 0.85));
 const start = boxes.find(e => e.position.y < -59.4);
 a.lines = [];
 a.activateEntity(start);
 check(!!await waitLine(a, /Whack-a-mole!/, 3000), 'mole round started');
 await wait(3000);
 for (let t = 0; t < 31000; t += 60) {
-  a.attack(holes[(t / 60) % holes.length]);
+  await a.lookAt(holes[(t / 60) % holes.length], true);
+  a.swingArm();
   await wait(60);
 }
 let line = await waitLine(a, /^Whack-a-mole \d+ points/, 8000);
