@@ -145,15 +145,16 @@ def cabinet():
     m.box(-HALF, TOP - 0.05, FRONT - 0.04, HALF, TOP + 0.04, FRONT + 0.02, yellow)
     for x in (-HALF, HALF - 0.06):
         m.box(x, TOP - 0.05, BACK, x + 0.06, TOP + 0.04, FRONT - 0.04, yellow)
-    # Under each hole, a dark well for the mole to hide in: four walls seen from inside, and a floor.
+    # Under each hole, a dark well for the mole to hide in: four walls seen from inside, and a floor. The walls go
+    # right up to the top's surface, or the cabinet's inside shows (and the ground through it) between them and it.
     r = HOLE / 2
     for hx, hz in holes():
         y0 = TOP - 0.5
         m.box(hx - r, y0, hz - r, hx + r, y0 + 0.01, hz + r, hole)
-        m.box(hx - r, y0, hz - r, hx - r + 0.005, TOP - 0.05, hz + r, hole)
-        m.box(hx + r - 0.005, y0, hz - r, hx + r, TOP - 0.05, hz + r, hole)
-        m.box(hx - r, y0, hz - r, hx + r, TOP - 0.05, hz - r + 0.005, hole)
-        m.box(hx - r, y0, hz + r - 0.005, hx + r, TOP - 0.05, hz + r, hole)
+        m.box(hx - r, y0, hz - r, hx - r + 0.005, TOP - 0.002, hz + r, hole)
+        m.box(hx + r - 0.005, y0, hz - r, hx + r, TOP - 0.002, hz + r, hole)
+        m.box(hx - r, y0, hz - r, hx + r, TOP - 0.002, hz - r + 0.005, hole)
+        m.box(hx - r, y0, hz + r - 0.005, hx + r, TOP - 0.002, hz + r, hole)
     # The backboard, on two posts, with a yellow frame.
     m.box(-HALF, TOP - 0.05, BACK, HALF, BOARD_TOP, BACK + 0.08, body, faces={"south": (board, board_uv)})
     m.box(-HALF - 0.02, BOARD_TOP, BACK - 0.01, HALF + 0.02, BOARD_TOP + 0.06, BACK + 0.09, yellow)
