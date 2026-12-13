@@ -137,12 +137,13 @@ final class RetroMachine extends Machine {
         for (float cx : new float[] {-0.3f, 0.3f}) clickable(plugin, at(w, cx, 0, 0.75f), 0.6f, 1.0f);
         // The stool can be clicked to sit down, too.
         clickable(plugin, at(w, 0, 0, STOOL_Z), 0.5f, 0.85f);
-        sign = text(plugin, at(w, 0, 2.16f, 0.59f), 0.38f);
+        // Over the cabinet: the marquee in front is a printed, lit logo now.
+        sign = text(plugin, at(w, 0, 2.68f, 0.5f), 0.38f);
         sign.setBillboard(Display.Billboard.FIXED);
         sign.setTransformation(item(new Vector3f(), 0.38f));
-        // Wrapped to the marquee's width, so a long line doesn't run off its sides.
-        sign.setLineWidth(110);
-        sign.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        // Wrapped to about the cabinet's width.
+        sign.setLineWidth(150);
+        sign.setBackgroundColor(Color.fromARGB(120, 12, 6, 24));
         sign.setShadowed(true);
         best = text(plugin, at(w, 0, 2.85f, 0.2f), 0.4f);
         game = null;

@@ -26,6 +26,19 @@ BACK = -0.45
 FACE = 0.5  # the screen's face
 SCREEN = (1.0, 2.0)
 MARQUEE = (2.1, 2.55)
+ROOF = 2.6
+SIDE = 0.05  # the side panels' thickness; everything else stands between them
+INNER = HALF - SIDE
+# The profile of the sides, front edge by height: a kick plate, the lower front with the coin door, a 45 degree apron up
+# to the control panel's front, the panel, the screen set back between the sides, and the marquee leaning out over it.
+KICK = (0.1, 0.62)
+LOWER_Z = 0.6
+APRON = (0.45, 0.82)  # the apron runs from the lower front at this first height up to the panel's front at the second
+PANEL_SIDE_Z = 0.97
+PANEL_SIDE_TOP = 0.98
+SCREEN_SIDE_Z = 0.62
+MARQUEE_Z = 0.78
+DOOR_Z = 0.58
 PANEL = (0.86, 1.0)  # the control panel's front and back heights
 PANEL_Z = 0.95
 CONTROLS_AT = 0.6  # how far from the back of the panel's top to its front the stick and buttons stand
@@ -39,6 +52,7 @@ BUTTON_Z = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
 # (The back of the panel's top lies under the bezel: the coin slot goes at the front, where it shows.)
 COIN_X, COIN_Z = -HALF + 0.92 * 2 * HALF, FACE - 0.1 + 0.8 * (PANEL_Z - (FACE - 0.1))
 SPEAKER = (2.03, 2.095)
+BEZEL = (0.9, 2.08)
 STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
 
 BODY = (34, 20, 64)
@@ -51,7 +65,7 @@ BLACK = (14, 12, 18)
 def side_art():
     """The side: a night sky with stars, a striped setting sun over dark hills, a neon grid floor running off to it,
     ARCADE written down the top, and neon edging."""
-    w, h = FACE + 0.4 - BACK, MARQUEE[1]
+    w, h = PANEL_SIDE_Z - BACK, ROOF
     img, d, (pw, ph), uv = picture(w, h, 512)
     horizon = ph * 0.62
     for y in range(int(horizon)):
@@ -91,16 +105,85 @@ def side_art():
     text = "ARCADE"
     tw = d.textlength(text, font=f)
     d.text(((pw - tw) / 2, ph * 0.03), text, font=f, fill=CYAN + (255,), stroke_width=3, stroke_fill=PINK + (255,))
-    d.rectangle([0, 0, pw - 1, ph - 1], outline=CYAN + (255,), width=6)
     return img, uv
 
 
 def marquee():
-    w, h = 2 * HALF, MARQUEE[1] - MARQUEE[0]
+    """The backlit marquee: a glowing purple night, a neon horizon, and ARCADE in big chrome letters with a pink glow."""
+    w, h = 2 * INNER, MARQUEE[1] - MARQUEE[0]
     img, d, (pw, ph), uv = picture(w, h, 512)
-    d.rectangle([0, 0, pw, ph], fill=BLACK + (255,))
-    d.rounded_rectangle([6, 6, pw - 7, ph - 7], radius=10, outline=CYAN + (255,), width=4)
-    d.rounded_rectangle([14, 14, pw - 15, ph - 15], radius=6, outline=PINK + (255,), width=3)
+    for y in range(int(ph)):
+        t = y / ph
+        d.line([(0, y), (pw, y)], fill=(int(40 + 80 * t), int(10 + 20 * t), int(90 + 60 * t), 255))
+    rnd = random.Random(3)
+    for _ in range(40):
+        x, y = rnd.uniform(0, pw), rnd.uniform(0, ph * 0.6)
+        d.point((x, y), fill=(255, 255, 255, 255))
+    # A sun sinking behind the horizon, and the horizon's neon line.
+    hz = ph * 0.78
+    d.pieslice([pw * 0.5 - ph * 0.5, hz - ph * 0.5, pw * 0.5 + ph * 0.5, hz + ph * 0.5], 180, 360, fill=(255, 120, 90, 255))
+    for k in range(3):
+        y = hz - ph * (0.08 + 0.1 * k)
+        d.rectangle([0, y, pw, y + 2 + k], fill=(60 + 20 * k, 16, 100, 255))
+    d.rectangle([0, hz, pw, ph], fill=(24, 6, 40, 255))
+    for k in range(-10, 11):
+        d.line([(pw / 2 + k * 12, hz), (pw / 2 + k * 60, ph)], fill=PINK + (200,), width=2)
+    d.line([(0, hz), (pw, hz)], fill=CYAN + (255,), width=3)
+    # The name: glow, then chrome letters with a dark edge.
+    f = font(int(ph * 0.62))
+    text = "ARCADE"
+    tw = d.textlength(text, font=f)
+    x, y = (pw - tw) / 2, ph * 0.02
+    for r, a in ((9, 60), (6, 90), (3, 140)):
+        d.text((x, y), text, font=f, fill=PINK + (a,), stroke_width=r, stroke_fill=PINK + (a,))
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).text((x, y), text, font=f, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(40, 10, 60, 255))
+    # Chrome: light at the top of the letters, a dark band across the middle, warm low down.
+    grad = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    top, bottom = y + ph * 0.12, y + ph * 0.75
+    for yy in range(int(top), int(bottom) + 1):
+        t = (yy - top) / max(1, bottom - top)
+        c = (235, 245, 255) if t < 0.45 else (70, 60, 120) if t < 0.52 else (255, int(200 - 80 * (t - 0.52) / 0.48), 120)
+        gd.line([(0, yy), (img.width, yy)], fill=c + (255,))
+    mask = layer.split()[3]
+    chrome_letters = Image.composite(grad, layer, mask.point(lambda v: 255 if v > 0 else 0))
+    # Keep the dark edge where the letters' outline was drawn.
+    edge = layer.copy()
+    img.alpha_composite(Image.composite(chrome_letters, edge, ImageDraw_mask(layer)))
+    # A thin chrome frame round the lit panel.
+    d.rectangle([0, 0, pw - 1, ph - 1], outline=(200, 200, 215, 255), width=4)
+    return img, uv
+
+
+def ImageDraw_mask(layer):
+    """Where the letters are white (their inside, not their dark edge)."""
+    r, g, b, a = layer.split()
+    return r.point(lambda v: 255 if v > 200 else 0)
+
+
+def bezel_art():
+    """The glass round the screen, printed: black fading to purple, a fine pink line round the opening, chevrons at the
+    sides pointing in. (Under the screen it is hidden by the panel.) Covers x -INNER..INNER, y BEZEL[0]..BEZEL[1]."""
+    w, h = 2 * INNER, BEZEL[1] - BEZEL[0]
+    img, d, (pw, ph), uv = picture(w, h, 512)
+    for y in range(int(ph)):
+        t = y / ph
+        d.line([(0, y), (pw, y)], fill=(int(16 + 20 * t), 10, int(26 + 40 * t), 255))
+
+    def px(x):
+        return (x + INNER) / (2 * INNER) * pw
+
+    def py(y):
+        return (BEZEL[1] - y) / (BEZEL[1] - BEZEL[0]) * ph
+
+    # The pink line just outside the neon frame.
+    d.rectangle([px(-0.545), py(SCREEN[1] + 0.045), px(0.545), py(SCREEN[0] - 0.045)], outline=PINK + (255,), width=2)
+    # Chevrons down each side.
+    for k in range(8):
+        y = py(SCREEN[0] + 0.1 + k * 0.11)
+        for x0, sgn in ((px(-0.56), 1), (px(0.56), -1)):
+            d.line([(x0, y - 5), (x0 + sgn * 6, y), (x0, y + 5)], fill=CYAN + (255,), width=2)
     return img, uv
 
 
@@ -186,8 +269,8 @@ def icon_dodge(d, x, y, s):
 
 
 def coin_door():
-    """Under the panel: purple with neon lines, INSERT COIN, and a chrome door with two glowing red coin slots."""
-    w, h = 2 * HALF, PANEL[0]
+    """The lower front: purple, INSERT COIN, and a chrome door with two glowing red coin slots."""
+    w, h = 2 * INNER, APRON[0] + 0.02 - KICK[0]
     img, d, (pw, ph), uv = picture(w, h, 512)
     for y in range(int(ph)):
         t = y / ph
@@ -228,6 +311,28 @@ def rounded(m, cx, y0, y1, cz, r, t):
     m.box(cx - r * 0.85, y0 - 0.001, cz - r * 0.85, cx + r * 0.85, y1 + 0.001, cz + r * 0.85, t)
 
 
+def side_uv(uv, z0, z1, y0, y1, east):
+    """The part of the side art for a side piece from z0 to z1 and y0 to y1. The art runs back to front left to right;
+    seen from the east the front is on the left, so there it is read the other way (else ARCADE would be mirrored)."""
+    U, V = uv[2], uv[3]
+    w = PANEL_SIDE_Z - BACK
+
+    def u(z):
+        return round((z - BACK) / w * U, 4)
+
+    def v(y):
+        return round((ROOF - y) / ROOF * V, 4)
+
+    return [u(z1), v(y1), u(z0), v(y0)] if east else [u(z0), v(y1), u(z1), v(y0)]
+
+
+def sub_uv(uv, x0, x1, y0, y1, left, right, bottom, top):
+    """The part of a picture covering left..right, bottom..top for a face from x0..x1, y0..y1."""
+    U, V = uv[2], uv[3]
+    return [round((x0 - left) / (right - left) * U, 4), round((top - y1) / (top - bottom) * V, 4),
+            round((x1 - left) / (right - left) * U, 4), round((top - y0) / (top - bottom) * V, 4)]
+
+
 def build():
     m = Model(8, 0, 1.25, 0.5, oy=8)
     t = m.t
@@ -235,12 +340,13 @@ def build():
     black = t("black", tex("retro_black", bezel()))
     cyan = t("cyan", tex("retro_cyan", solid(CYAN, 16, 3)))
     pink = t("pink", tex("retro_pink", solid(PINK, 16, 3)))
-    red = t("red", tex("retro_red", gloss((220, 40, 40), 16, 5)))
     steel = t("steel", tex("retro_chrome", chrome(32)))
-    img, side_uv = side_art()
+    img, art_uv = side_art()
     side = t("side", tex("retro_side", img))
     img, mq_uv = marquee()
     mq = t("marquee", tex("retro_marquee", img))
+    img, bz_uv = bezel_art()
+    bz = t("bezel", tex("retro_bezel", img))
     img, panel_uv = panel_art()
     panel = t("panel", tex("retro_panel", img))
     img, front_uv = panel_front()
@@ -251,37 +357,72 @@ def build():
     slot = t("slot", tex("retro_slot", solid((255, 60, 50), 16, 3)))
     grille = t("grille", tex("retro_grille", speaker()))
 
-    # The body: from the back up to under the marquee, as deep as the screen's face.
-    # (Its face sits well back from the screen: the map in an invisible frame lies close to the wall, and two surfaces
-    # that near each other flicker.)
-    m.box(-HALF, 0, BACK, HALF, MARQUEE[1], FACE - 0.1, body,
-          faces={"east": (side, side_uv), "west": (side, side_uv), "south": black})
-    # The bezel round the screen: strips left, right, under and over it, standing just proud of the face.
-    m.box(-HALF, SCREEN[0] - 0.06, FACE - 0.1, HALF, SCREEN[0], FACE + 0.03, black)
-    m.box(-HALF, SCREEN[1], FACE - 0.1, HALF, SCREEN[1] + 0.06, FACE + 0.03, black)
-    for x0 in (-HALF, 0.5):
-        m.box(x0, SCREEN[0], FACE - 0.1, x0 + (HALF - 0.5), SCREEN[1], FACE + 0.03, black)
+    # The sides: one panel each side, cut to the cabinet's profile, the art across them, neon along their front edges.
+    slope_c = ((LOWER_Z + PANEL_SIDE_Z) / 2, (APRON[0] + APRON[1]) / 2)
+    slope_len = (PANEL_SIDE_Z - LOWER_Z) * math.sqrt(2)
+    pieces = ((0, KICK[0], KICK[1]), (KICK[0], APRON[1], LOWER_Z), (APRON[1], PANEL_SIDE_TOP, PANEL_SIDE_Z),
+              (PANEL_SIDE_TOP, MARQUEE[0], SCREEN_SIDE_Z), (MARQUEE[0], ROOF, MARQUEE_Z))
+    for sgn in (-1, 1):
+        x0, x1 = (HALF - SIDE, HALF) if sgn > 0 else (-HALF, -HALF + SIDE)
+        face = "east" if sgn > 0 else "west"
+        for y0, y1, z1 in pieces:
+            m.box(x0, y0, BACK, x1, y1, z1, body, faces={face: (side, side_uv(art_uv, BACK, z1, y0, y1, sgn > 0))})
+            # Neon down the front edge, standing just outside the side (on its plane it would flicker).
+            nx0, nx1 = (HALF, HALF + 0.012) if sgn > 0 else (-HALF - 0.012, -HALF)
+            m.box(nx0, y0, z1 - 0.03, nx1, y1, z1, cyan)
+        # The apron's slope on the side: a slab turned 45 degrees, its underside on the slope (a hair thinner than the
+        # side, so no face shares the side's plane), and a little block filling the corner it leaves.
+        m.box(x0 + 0.002, slope_c[1], slope_c[0] - slope_len / 2 + 0.003, x1 - 0.002, slope_c[1] + 0.2,
+              slope_c[0] + slope_len / 2 - 0.003, body, rot=("x", -45, (0, slope_c[1], slope_c[0])),
+              faces={face: (side, side_uv(art_uv, LOWER_Z, PANEL_SIDE_Z, APRON[0], APRON[1], sgn > 0))})
+        m.box(x0 + 0.002, APRON[1] - 0.09, LOWER_Z, x1 - 0.002, APRON[1], LOWER_Z + 0.09, body)
+        nx0, nx1 = (HALF, HALF + 0.012) if sgn > 0 else (-HALF - 0.012, -HALF)
+        m.box(nx0, slope_c[1] - 0.015, slope_c[0] - slope_len / 2, nx1, slope_c[1], slope_c[0] + slope_len / 2, cyan,
+              rot=("x", -45, (0, slope_c[1], slope_c[0])))
+        # Neon along the tops of the steps: the panel's and the marquee's undersides, and pink along the back edge.
+        m.box(nx0, PANEL_SIDE_TOP - 0.015, SCREEN_SIDE_Z, nx1, PANEL_SIDE_TOP, PANEL_SIDE_Z, cyan)
+        m.box(nx0, MARQUEE[0], SCREEN_SIDE_Z, nx1, MARQUEE[0] + 0.015, MARQUEE_Z, cyan)
+        m.box(nx0, ROOF - 0.015, BACK, nx1, ROOF, MARQUEE_Z, cyan)
+        m.box(nx0, 0, BACK, nx1, ROOF, BACK + 0.03, pink)
+
+    # The body between the sides: from the back to just behind the screen.
+    m.box(-INNER, KICK[0], BACK, INNER, MARQUEE[0], FACE - 0.1, body, skip=("east", "west"), faces={"south": black})
+    # The kick plate at the bottom, a neon line along its top.
+    m.box(-INNER, 0, BACK, INNER, KICK[0], KICK[1] - 0.02, black, skip=("east", "west"))
+    m.box(-INNER, KICK[0] - 0.012, KICK[1] - 0.02, INNER, KICK[0], KICK[1] - 0.008, pink)
+    # The lower front with the coin door, up to where the apron starts.
+    m.box(-INNER, KICK[0], FACE - 0.1, INNER, APRON[0] + 0.02, DOOR_Z, body, skip=("east", "west"), faces={"south": (door, door_uv)})
+    # The apron: a slab at 45 degrees from the lower front up to the panel's front, and the corner it leaves filled.
+    m.box(-INNER, slope_c[1], slope_c[0] - slope_len / 2 + 0.003, INNER, slope_c[1] + 0.2, slope_c[0] + slope_len / 2 - 0.003,
+          body, skip=("east", "west"), rot=("x", -45, (0, slope_c[1], slope_c[0])))
+    m.box(-INNER, APRON[1] - 0.09, LOWER_Z, INNER, APRON[1], LOWER_Z + 0.09, body, skip=("east", "west"))
+    # The control panel.
+    m.box(-INNER, PANEL[0] - 0.04, FACE - 0.1, INNER, PANEL[1] - 0.04, PANEL_Z, body, skip=("east", "west"),
+          faces={"up": (panel, panel_uv), "south": (front, front_uv)})
+    # The bezel round the screen: strips left, right, under and over it, standing just proud of the face, printed.
+    for x0, y0, x1, y1 in ((-INNER, BEZEL[0], INNER, SCREEN[0]), (-INNER, SCREEN[1], INNER, BEZEL[1]),
+                           (-INNER, SCREEN[0], -0.5, SCREEN[1]), (0.5, SCREEN[0], INNER, SCREEN[1])):
+        m.box(x0, y0, FACE - 0.1, x1, y1, FACE + 0.03, black, skip=("east", "west"),
+              faces={"south": (bz, sub_uv(bz_uv, x0, x1, y0, y1, -INNER, INNER, BEZEL[0], BEZEL[1]))})
     # A dark back behind the screen, further in still.
     m.box(-0.5, SCREEN[0], FACE - 0.12, 0.5, SCREEN[1], FACE - 0.1, black, skip=("up", "down", "east", "west", "north"))
-    # Neon edges along the front of the sides.
-    for x0 in (-HALF - 0.01, HALF - 0.02):
-        m.box(x0, 0, FACE - 0.05, x0 + 0.03, MARQUEE[1], FACE, cyan)
-        m.box(x0, 0, BACK - 0.01, x0 + 0.03, MARQUEE[1], BACK + 0.04, pink)
     # A neon frame round the screen, standing out of the bezel.
     n = 0.025
     for x0, y0, x1, y1 in ((-0.5 - n, SCREEN[0] - n, 0.5 + n, SCREEN[0]), (-0.5 - n, SCREEN[1], 0.5 + n, SCREEN[1] + n),
                            (-0.5 - n, SCREEN[0], -0.5, SCREEN[1]), (0.5, SCREEN[0], 0.5 + n, SCREEN[1])):
         # (Only in front of the bezel: going through it, its sides lay on the bezel's and flickered.)
         m.box(x0, y0, FACE + 0.03, x1, y1, FACE + 0.05, cyan)
-    # The marquee, leaning out a little over the screen, lit (its words are a display in front).
-    m.box(-HALF, MARQUEE[0], FACE - 0.15, HALF, MARQUEE[1], FACE + 0.08, black, faces={"south": (mq, mq_uv)})
-    m.box(-HALF - 0.02, MARQUEE[1], BACK, HALF + 0.02, MARQUEE[1] + 0.04, FACE + 0.1, pink)
-    # The control panel jutting out under the screen, the coin door under it.
-    m.box(-HALF, 0, FACE - 0.1, HALF, PANEL[0], FACE + 0.08, body, faces={"south": (door, door_uv)})
-    m.box(-HALF, PANEL[0] - 0.04, FACE - 0.1, HALF, PANEL[1] - 0.04, PANEL_Z, body,
-          faces={"up": (panel, panel_uv), "south": (front, front_uv)})
-    # The neon strip along its front edge stands a hair in front of it (on the same plane the two would flicker).
-    m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
+    # Over the screen, under the marquee: a speaker grille between two little lamps.
+    m.box(-0.42, SPEAKER[0], FACE + 0.031, 0.42, SPEAKER[1], FACE + 0.045, grille)
+    for x, col in ((-0.49, cyan), (0.49, pink)):
+        m.box(x - 0.03, SPEAKER[0] + 0.01, FACE + 0.031, x + 0.03, SPEAKER[1] - 0.01, FACE + 0.06, col)
+    # The marquee, leaning out over the screen, lit; the roof over it, a chrome trim along its front.
+    m.box(-INNER, MARQUEE[0], FACE - 0.1, INNER, MARQUEE[1], MARQUEE_Z - 0.02, black, skip=("east", "west"),
+          faces={"south": (mq, mq_uv)})
+    m.box(-INNER, MARQUEE[1], BACK, INNER, ROOF, MARQUEE_Z, body, skip=("east", "west"))
+    m.box(-INNER, MARQUEE[1] - 0.012, MARQUEE_Z - 0.02, INNER, MARQUEE[1], MARQUEE_Z, steel, skip=("east", "west"))
+    m.box(-INNER, MARQUEE[0], MARQUEE_Z - 0.02, INNER, MARQUEE[0] + 0.012, MARQUEE_Z, steel, skip=("east", "west"))
+
     top = PANEL[1] - 0.04
     pz = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
     # The stick's dust cover and the buttons' chrome rings; the stick and the button caps are models of their own,
@@ -292,16 +433,7 @@ def build():
     # A coin slot at the front right of the panel: a chrome plate with a lit red slot.
     m.box(COIN_X - 0.05, top, COIN_Z - 0.035, COIN_X + 0.05, top + 0.01, COIN_Z + 0.035, steel)
     m.box(COIN_X - 0.025, top + 0.001, COIN_Z - 0.008, COIN_X + 0.025, top + 0.012, COIN_Z + 0.008, slot)
-    # Over the screen, under the marquee: a speaker grille between two little lamps.
-    m.box(-0.42, SPEAKER[0], FACE + 0.031, 0.42, SPEAKER[1], FACE + 0.045, grille)
-    for x, col in ((-0.5, cyan), (0.5, pink)):
-        m.box(x - 0.03, SPEAKER[0] + 0.01, FACE + 0.031, x + 0.03, SPEAKER[1] - 0.01, FACE + 0.06, col)
-    # Neon along the top and bottom of each side, joining the front and back edges.
-    for x0 in (-HALF - 0.01, HALF - 0.02):
-        m.box(x0, MARQUEE[1] - 0.03, BACK + 0.04, x0 + 0.03, MARQUEE[1], FACE - 0.05, cyan)
-        m.box(x0, 0, BACK + 0.04, x0 + 0.03, 0.03, FACE - 0.05, pink)
-    # The stool in front: a round-ish seat on a chrome pole and a foot.
-    # A thick round cushion with a chrome band under it, a pole, a foot ring and a round foot.
+    # The stool in front: a thick round cushion with a chrome band under it, a pole, a foot ring and a round foot.
     rounded(m, 0, STOOL_TOP - 0.14, STOOL_TOP - 0.11, STOOL_Z, 0.2, steel)
     rounded(m, 0, STOOL_TOP - 0.11, STOOL_TOP - 0.02, STOOL_Z, 0.21, seat)
     rounded(m, 0, STOOL_TOP - 0.02, STOOL_TOP, STOOL_Z, 0.17, seat)
