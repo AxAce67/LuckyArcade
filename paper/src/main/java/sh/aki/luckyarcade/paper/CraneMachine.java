@@ -51,9 +51,9 @@ final class CraneMachine extends Machine {
      */
     private static final int PER_PRESS = 4;
     private static final int PRIZES = 7;
-    private static final float PRIZE = 0.46f;
+    private static final float PRIZE = 0.3f;
     /** How far under the claw's hub a held prize's bottom hangs. */
-    private static final float HANG = 0.5f;
+    private static final float HANG = 0.4f;
     private static final float CLAW_LOW = FLOOR + 0.3f;
 
     /** RIGHT and BACK: the claw moving; WAIT: stopped after button 1, waiting for button 2. */
