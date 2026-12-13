@@ -64,6 +64,8 @@ final class RetroMachine extends Machine {
     private int lastStep;
     /** When the player last sneaked to stand up; a second sneak soon after really stands them up. */
     private int standAsked = -1000;
+    /** Sneaked a second time soon after the first: really standing up. */
+    private boolean standConfirmed;
     private boolean watched;
     private BukkitTask task;
 
@@ -402,6 +404,7 @@ final class RetroMachine extends Machine {
         state = State.COUNTDOWN;
         stateTick = Bukkit.getCurrentTick();
         standAsked = -1000;
+        standConfirmed = false;
         plugin.lang().send(p, "snake.start");
         sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game.snake"), "name", MiniText.escape(playerName))));
     }
@@ -414,6 +417,17 @@ final class RetroMachine extends Machine {
             return;
         }
         if (state != State.PLAYING && state != State.COUNTDOWN || snake == null) return;
+        // Sneak during a game: the first press only asks; a second within 3 seconds stands up. (Counted here, by key
+        // presses: the game tries to get a sneaking player off every tick while the key is held.)
+        if (in.isSneak() && !was.isSneak()) {
+            int now = Bukkit.getCurrentTick();
+            if (now - standAsked > 60) {
+                standAsked = now;
+                p.sendActionBar(plugin.lang().get(p, "snake.stand"));
+            } else {
+                standConfirmed = true;
+            }
+        }
         boolean turned = in.isForward() && !was.isForward() || in.isBackward() && !was.isBackward()
                 || in.isLeft() && !was.isLeft() || in.isRight() && !was.isRight();
         if (in.isForward() && !was.isForward()) snake.turn(Snake.Dir.UP);
@@ -432,13 +446,7 @@ final class RetroMachine extends Machine {
      */
     boolean standUp(LuckyArcadePlugin plugin, Player p) {
         if (!p.getUniqueId().equals(player) || state != State.PLAYING && state != State.COUNTDOWN) return true;
-        int now = Bukkit.getCurrentTick();
-        if (now - standAsked > 60) {
-            standAsked = now;
-            p.sendActionBar(plugin.lang().get(p, "snake.stand"));
-            return false;
-        }
-        return true;
+        return standConfirmed;
     }
 
     /** The player got off the stool: any game ends with what they have, and the screen goes back to the demo. */
