@@ -171,7 +171,8 @@ def build():
     n = 0.025
     for x0, y0, x1, y1 in ((-0.5 - n, SCREEN[0] - n, 0.5 + n, SCREEN[0]), (-0.5 - n, SCREEN[1], 0.5 + n, SCREEN[1] + n),
                            (-0.5 - n, SCREEN[0], -0.5, SCREEN[1]), (0.5, SCREEN[0], 0.5 + n, SCREEN[1])):
-        m.box(x0, y0, FACE - 0.1, x1, y1, FACE + 0.05, cyan)
+        # (Only in front of the bezel: going through it, its sides lay on the bezel's and flickered.)
+        m.box(x0, y0, FACE + 0.03, x1, y1, FACE + 0.05, cyan)
     # The marquee, leaning out a little over the screen, lit (its words are a display in front).
     m.box(-HALF, MARQUEE[0], FACE - 0.15, HALF, MARQUEE[1], FACE + 0.08, black, faces={"south": (mq, mq_uv)})
     m.box(-HALF - 0.02, MARQUEE[1], BACK, HALF + 0.02, MARQUEE[1] + 0.04, FACE + 0.1, pink)
