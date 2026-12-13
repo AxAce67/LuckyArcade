@@ -169,9 +169,19 @@ public final class Snake {
         return -1;
     }
 
-    /** Ticks between steps: quicker as the snake gets longer. */
-    public int pace() {
-        return Math.max(2, 5 - body.size() / 8);
+    /** Cells a second at the start, the most, and how much quicker each cell of growth makes it. */
+    public static final double START_SPEED = 4;
+    public static final double TOP_SPEED = 8;
+    public static final double SPEED_PER_CELL = 0.13;
+
+    /** Cells a second: a little quicker for every cell the snake has grown, up to the top speed (at about 31 cells). */
+    public double speed() {
+        return Math.min(TOP_SPEED, START_SPEED + SPEED_PER_CELL * (body.size() - 3));
+    }
+
+    /** Ticks (a twentieth of a second) between steps; not a whole number, so the machine carries the rest over. */
+    public double ticksPerStep() {
+        return 20 / speed();
     }
 
     public boolean alive() {

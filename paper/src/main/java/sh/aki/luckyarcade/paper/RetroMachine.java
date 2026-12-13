@@ -60,7 +60,8 @@ final class RetroMachine extends Machine {
     private UUID player;
     private String playerName;
     private int stateTick;
-    private int nextStep;
+    /** The tick the next step is due, with its fraction: the pace is rarely a whole number of ticks. */
+    private double nextStep;
     private int lastStep;
     /** When the player last sneaked to stand up; a second sneak soon after really stands them up. */
     private int standAsked = -1000;
@@ -238,7 +239,7 @@ final class RetroMachine extends Machine {
                 }
             }
             case PLAYING -> {
-                if (now < nextStep) return;
+                if (now < (int) Math.floor(nextStep)) return;
                 int points = snake.step();
                 lastStep = now;
                 if (points > 0) {
@@ -248,7 +249,10 @@ final class RetroMachine extends Machine {
                 } else if (popSteps > 0) {
                     popSteps--;
                 }
-                nextStep = now + snake.pace();
+                // Due again a step's time after the last was due (not after now), so the pace stays even; a step
+                // brought forward by a turn starts the count afresh.
+                nextStep = Math.max(nextStep, now) + snake.ticksPerStep();
+                if (nextStep < now) nextStep = now;
                 if (points > 0) {
                     Location c = at(w, 0, 1.5f, 1.0f);
                     w.playSound(c, points > 1 ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, points > 1 ? 1.2f : 1.6f);
@@ -490,7 +494,7 @@ final class RetroMachine extends Machine {
         // A turn shows at once: if the snake is at least half way to its next step, it steps now. (Only half way, so
         // tapping keys can't make it run much faster than its pace.)
         int now = Bukkit.getCurrentTick();
-        if (turned && state == State.PLAYING && now - lastStep >= (snake.pace() + 1) / 2) nextStep = now;
+        if (turned && state == State.PLAYING && now - lastStep >= snake.ticksPerStep() / 2) nextStep = now;
     }
 
     /**
