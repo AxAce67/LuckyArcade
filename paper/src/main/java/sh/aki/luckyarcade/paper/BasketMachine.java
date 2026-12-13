@@ -50,8 +50,11 @@ final class BasketMachine extends Machine {
     /** Ticks between throws. */
     private static final int RELOAD = 7;
     /** How far the hoop slides each way at the end, and the ticks for one trip there and back. */
-    private static final float SLIDE = 0.35f;
-    private static final int SLIDE_TICKS = 50;
+    private static final float SLIDE = 0.4f;
+    /** Ticks for one trip there and back: slow at the start, quicker as time runs out, quickest at the end. */
+    private static final int SLIDE_SLOW = 120;
+    private static final int SLIDE_FAST = 60;
+    private static final int SLIDE_LAST = 34;
     private static final int POINTS = 2;
     private static final int LATE_POINTS = 3;
 
@@ -85,6 +88,10 @@ final class BasketMachine extends Machine {
     private int startTick;
     private int endTick;
     private int slideFrom;
+    /** Where the hoop is in its sliding, in turns, and a second slower sway mixed in so its path doesn't repeat. */
+    private double phase;
+    private double sway;
+    private double swayRate;
     private boolean slideTold;
     private int score;
     private int lastThrow;
@@ -195,15 +202,18 @@ final class BasketMachine extends Machine {
             end(plugin);
             return;
         }
-        if (now >= slideFrom) {
-            if (!slideTold) {
-                slideTold = true;
-                plugin.lang().send(p, "basket.slide");
-                w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
-            }
-            hoopX = (float) (SLIDE * Math.sin(2 * Math.PI * (now - slideFrom) / SLIDE_TICKS));
-            placeHoop(1);
+        if (now >= slideFrom && !slideTold) {
+            slideTold = true;
+            plugin.lang().send(p, "basket.slide");
+            w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
         }
+        // The hoop slides all the time, so aiming once isn't enough: slowly at first, quicker towards the end.
+        float done = (float) (now - startTick) / Math.max(1, slideFrom - startTick);
+        int trip = now >= slideFrom ? SLIDE_LAST : Math.round(SLIDE_SLOW + (SLIDE_FAST - SLIDE_SLOW) * Math.min(1, done));
+        phase += 1.0 / trip;
+        sway += swayRate;
+        hoopX = (float) (SLIDE * (0.75 * Math.sin(2 * Math.PI * phase) + 0.25 * Math.sin(2 * Math.PI * sway)));
+        placeHoop(1);
         if ((now - startTick) % 4 == 0) status(plugin);
     }
 
@@ -248,6 +258,10 @@ final class BasketMachine extends Machine {
         endTick = now + seconds * 20;
         slideFrom = endTick - Math.min(15, seconds / 3) * 20;
         slideTold = false;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        phase = r.nextDouble();
+        sway = r.nextDouble();
+        swayRate = 1.0 / (70 + r.nextInt(60));
         lastThrow = 0;
         state = State.PLAYING;
         plugin.lang().send(p, "basket.start", Lang.tag("seconds", seconds));
