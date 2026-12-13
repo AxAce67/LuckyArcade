@@ -240,6 +240,8 @@ final class RetroMachine extends Machine {
                     drawMenu(plugin, t);
                     send(w);
                 }
+                Player p = Bukkit.getPlayer(player);
+                if (t % 40 == 39 && p != null) explain(plugin, p);
             }
             case COUNTDOWN -> {
                 int left = COUNTDOWN - t;
@@ -378,15 +380,17 @@ final class RetroMachine extends Machine {
     }
 
     /**
-     * What the chosen game is, on the sign over the screen (the screen's font has no Japanese): its name and what it is
-     * about. The action bar says how to use the menu. (Nothing in chat: it would pile up between games.)
+     * The chosen game explained right where the player looks (the screen's font has no Japanese): what it is and how to
+     * play, in the action bar, sent again every two seconds so it stays while they choose. The sign over the screen
+     * shows its name and how to use the menu. (Nothing in chat: it would pile up between games.)
      */
     private void explain(LuckyArcadePlugin plugin, Player p) {
         String id = chosen().id();
         if (spawned()) {
-            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id), "about", sign(plugin, "about." + id))));
+            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id))));
         }
-        p.sendActionBar(plugin.lang().get(p, "retro.seated"));
+        p.sendActionBar(plugin.lang().get(p, "retro.about", Lang.tag("about", plugin.lang().raw(p, "about." + id)),
+                Lang.tag("how", plugin.lang().raw(p, "how." + id))));
     }
 
     /** Sitting and not playing: the menu, and how to start. */
