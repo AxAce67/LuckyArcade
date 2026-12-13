@@ -25,16 +25,21 @@ final class Screen extends MapRenderer {
     static final Color HEAD = new Color(150, 255, 120);
 
     private final Color[] pixels = new Color[128 * 128];
+    /** Bumped on every change, so a map that already shows the latest picture isn't drawn again. */
+    private int version;
+    private int drawn = -1;
 
     Screen() {
         super(false);
     }
 
     void clear(Color c) {
+        version++;
         java.util.Arrays.fill(pixels, c);
     }
 
     void box(int x, int y, int w, int h, Color c) {
+        version++;
         for (int yy = Math.max(0, y); yy < Math.min(128, y + h); yy++) {
             for (int xx = Math.max(0, x); xx < Math.min(128, x + w); xx++) pixels[xx + yy * 128] = c;
         }
@@ -72,6 +77,9 @@ final class Screen extends MapRenderer {
 
     @Override
     public void render(MapView map, MapCanvas canvas, Player player) {
+        // One canvas for everyone (not per player): draw into it only when the picture changed.
+        if (drawn == version) return;
+        drawn = version;
         for (int y = 0; y < 128; y++) {
             for (int x = 0; x < 128; x++) {
                 Color c = pixels[x + y * 128];

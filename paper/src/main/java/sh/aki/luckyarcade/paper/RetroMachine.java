@@ -39,7 +39,7 @@ final class RetroMachine extends Machine {
     static final String GAME = "snake";
     private static final float STOOL_Z = 1.55f;
     /** The seat's height: a sitting player's hips come a little above where they ride. */
-    private static final float SEAT_Y = 0.0f;
+    private static final float SEAT_Y = 0.3f;
     private static final int COLS = 16;
     private static final int ROWS = 15;
     private static final int CELL = 8;
@@ -87,10 +87,10 @@ final class RetroMachine extends Machine {
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
         model(plugin, at, "retro_cabinet", new Vector3f(0, 1.25f, 0.5f), 2, new Quaternionf());
         // Without the pack: blocks.
-        plain(plugin, at, Material.PURPLE_CONCRETE, new Vector3f(0, 1.275f, 0.02f), new Vector3f(1.24f, 2.55f, 0.95f));
+        plain(plugin, at, Material.PURPLE_CONCRETE, new Vector3f(0, 1.275f, -0.025f), new Vector3f(1.24f, 2.55f, 0.85f));
         plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, 0.93f, 0.72f), new Vector3f(1.24f, 0.14f, 0.45f));
-        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.47f, STOOL_Z), new Vector3f(0.34f, 0.1f, 0.34f));
-        plain(plugin, at, Material.IRON_BARS, new Vector3f(0, 0.21f, STOOL_Z), new Vector3f(0.06f, 0.42f, 0.06f));
+        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.75f, STOOL_Z), new Vector3f(0.34f, 0.1f, 0.34f));
+        plain(plugin, at, Material.IRON_BARS, new Vector3f(0, 0.35f, STOOL_Z), new Vector3f(0.06f, 0.7f, 0.06f));
         screen(plugin, w);
         seat = w.spawn(at(w, 0, SEAT_Y, STOOL_Z), ItemDisplay.class, d -> {
             prepare(plugin, d);

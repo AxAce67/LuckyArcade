@@ -29,6 +29,7 @@ MARQUEE = (2.1, 2.55)
 PANEL = (0.86, 1.0)  # the control panel's front and back heights
 PANEL_Z = 0.95
 STOOL_Z = 1.55
+STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
 
 BODY = (34, 20, 64)
 CYAN = (60, 220, 255)
@@ -118,13 +119,17 @@ def build():
     seat = t("seat", tex("retro_seat", gloss((200, 30, 60), 16, 7)))
 
     # The body: from the back up to under the marquee, as deep as the screen's face.
-    m.box(-HALF, 0, BACK, HALF, MARQUEE[1], FACE - 0.02, body,
+    # (Its face sits well back from the screen: the map in an invisible frame lies close to the wall, and two surfaces
+    # that near each other flicker.)
+    m.box(-HALF, 0, BACK, HALF, MARQUEE[1], FACE - 0.1, body,
           faces={"east": (side, side_uv), "west": (side, side_uv), "south": black})
     # The bezel round the screen: strips left, right, under and over it, standing just proud of the face.
-    m.box(-HALF, SCREEN[0] - 0.06, FACE - 0.02, HALF, SCREEN[0], FACE + 0.03, black)
-    m.box(-HALF, SCREEN[1], FACE - 0.02, HALF, SCREEN[1] + 0.06, FACE + 0.03, black)
+    m.box(-HALF, SCREEN[0] - 0.06, FACE - 0.1, HALF, SCREEN[0], FACE + 0.03, black)
+    m.box(-HALF, SCREEN[1], FACE - 0.1, HALF, SCREEN[1] + 0.06, FACE + 0.03, black)
     for x0 in (-HALF, 0.5):
-        m.box(x0, SCREEN[0], FACE - 0.02, x0 + (HALF - 0.5), SCREEN[1], FACE + 0.03, black)
+        m.box(x0, SCREEN[0], FACE - 0.1, x0 + (HALF - 0.5), SCREEN[1], FACE + 0.03, black)
+    # A dark back behind the screen, further in still.
+    m.box(-0.5, SCREEN[0], FACE - 0.12, 0.5, SCREEN[1], FACE - 0.1, black, skip=("up", "down", "east", "west", "north"))
     # Neon edges along the front of the sides.
     for x0 in (-HALF - 0.01, HALF - 0.02):
         m.box(x0, 0, FACE - 0.05, x0 + 0.03, MARQUEE[1], FACE, cyan)
@@ -132,8 +137,8 @@ def build():
     m.box(-HALF, MARQUEE[0], FACE - 0.15, HALF, MARQUEE[1], FACE + 0.08, black, faces={"south": (mq, mq_uv)})
     m.box(-HALF - 0.02, MARQUEE[1], BACK, HALF + 0.02, MARQUEE[1] + 0.04, FACE + 0.1, pink)
     # The control panel jutting out under the screen, the coin door under it.
-    m.box(-HALF, 0, FACE - 0.02, HALF, PANEL[0], FACE + 0.08, body, faces={"south": (door, door_uv)})
-    m.box(-HALF, PANEL[0] - 0.04, FACE - 0.02, HALF, PANEL[1] - 0.04, PANEL_Z, body, faces={"up": (panel, panel_uv)})
+    m.box(-HALF, 0, FACE - 0.1, HALF, PANEL[0], FACE + 0.08, body, faces={"south": (door, door_uv)})
+    m.box(-HALF, PANEL[0] - 0.04, FACE - 0.1, HALF, PANEL[1] - 0.04, PANEL_Z, body, faces={"up": (panel, panel_uv)})
     m.box(-HALF, PANEL[0] - 0.05, PANEL_Z - 0.02, HALF, PANEL[1] - 0.05, PANEL_Z, cyan)
     top = PANEL[1] - 0.04
     pz = (FACE + PANEL_Z) / 2
@@ -145,9 +150,10 @@ def build():
         bx = -HALF + frac * 2 * HALF
         m.box(bx - 0.04, top, pz - 0.04, bx + 0.04, top + 0.03, pz + 0.04, col)
     # The stool in front: a round-ish seat on a chrome pole and a foot.
-    for w, y0, y1 in ((0.17, 0.42, 0.5), (0.13, 0.5, 0.52)):
+    for w, y0, y1 in ((0.17, STOOL_TOP - 0.1, STOOL_TOP - 0.02), (0.13, STOOL_TOP - 0.02, STOOL_TOP)):
         m.box(-w, y0, STOOL_Z - w, w, y1, STOOL_Z + w, seat)
-    m.box(-0.03, 0.03, STOOL_Z - 0.03, 0.03, 0.42, STOOL_Z + 0.03, steel)
+    m.box(-0.03, 0.03, STOOL_Z - 0.03, 0.03, STOOL_TOP - 0.1, STOOL_Z + 0.03, steel)
+    m.box(-0.12, 0.3, STOOL_Z - 0.12, 0.12, 0.33, STOOL_Z + 0.12, steel)  # a foot ring
     m.box(-0.15, 0, STOOL_Z - 0.15, 0.15, 0.03, STOOL_Z + 0.15, steel)
     m.save("retro_cabinet")
 
