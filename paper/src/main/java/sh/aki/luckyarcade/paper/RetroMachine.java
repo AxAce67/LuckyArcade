@@ -92,6 +92,8 @@ final class RetroMachine extends Machine {
     private int standAsked = -1000;
     /** Sneaked a second time soon after the first: really standing up. */
     private boolean standConfirmed;
+    /** Whether the seated player could fly before sitting down (taken away while seated, given back after). */
+    private boolean couldFly;
     private boolean watched;
     private BukkitTask task;
 
@@ -397,6 +399,10 @@ final class RetroMachine extends Machine {
         p.teleport(s);
         seat.addPassenger(p);
         keys = null;
+        // No flying while seated: in creative a double tap of Space (the game's key) would start flying, and the
+        // view zooms in and out with it.
+        couldFly = p.getAllowFlight();
+        p.setAllowFlight(false);
         seatedAgain(plugin);
     }
 
@@ -558,6 +564,8 @@ final class RetroMachine extends Machine {
         moveControls(null);
         Player p = who == null ? null : Bukkit.getPlayer(who);
         if (p != null && seat != null && seat.getPassengers().contains(p)) seat.removePassenger(p);
+        if (p != null && couldFly) p.setAllowFlight(true);
+        couldFly = false;
         showIdle(plugin);
     }
 
