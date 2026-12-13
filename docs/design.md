@@ -85,6 +85,18 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
   5. 台から 3 ブロック以上離れても終わる。
 - **チケット**: `点数 × 1 点あたりのチケット`（初期 1 枚）。
 
+### 5. ゲーム機（`retro`）: スネーク（`snake`）
+
+- **台**: 画面付きの縦型のゲーム機と、その前のイス。画面は額縁に入れた地図で、リソースパックがなくても見える。
+- **遊び方**:
+  1. 台を右クリックして料金を払うと、イスに座って 3 秒の数え始めのあとゲームが始まる。
+  2. W で上、S で下、A で左、D で右にヘビの向きを変える。真後ろには曲がれない。
+  3. エサを取ると 1 点で、1 マス伸びる。5 個ごとに金のエサがしばらく出て、取ると 3 点。
+  4. 長くなるほど速くなる。壁か自分の体にぶつかったら終わり。しゃがんで席を立っても終わる。
+  5. 遊んでいない間は、画面でヘビが勝手に動くデモが流れる。
+- **チケット**: `点数 × 1 点あたりのチケット`（初期 1 枚）。
+- **地図の番号**: 台ごとに 1 枚の地図を使い、番号を `screens.yml` に覚えておく（起動のたびに地図が増えないように）。
+
 ## 景品カウンター（`counter`）
 
 - **台**: 棚に景品が並ぶカウンター。右クリックで景品のメニューを開く。
@@ -108,7 +120,7 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
 | `/arcade prizes` | 景品メニュー（設定で許すとき） | `luckyarcade.play` |
 | `/arcade top [game]` | ハイスコア | `luckyarcade.play` |
 | `/arcade odds` | 料金、チケットの出方、UFO キャッチャーの取れる確率の目安 | `luckyarcade.play` |
-| `/arcade place <crane\|mole\|shooting\|basket\|counter>` | 台を置く | `luckyarcade.admin` |
+| `/arcade place <crane\|mole\|shooting\|basket\|retro\|counter>` | 台を置く | `luckyarcade.admin` |
 | `/arcade remove` | 見ている台を消す | `luckyarcade.admin` |
 | `/arcade prize add <tickets>` | 手に持ったアイテムを景品カウンターに登録 | `luckyarcade.admin` |
 | `/arcade prize crane <weight>` | 手に持ったアイテムを UFO キャッチャーの景品に登録 | `luckyarcade.admin` |
@@ -121,7 +133,7 @@ Paper 用のゲームセンター（アーケード）プラグイン。UFO キ�
 - `language`: `auto` / `en` / `ja`
 - `games.<game>.price`: 1 回の料金（初期: UFO キャッチャー ¥500、モグラたたき ¥100、射的 ¥100）
 - `games.<game>.seconds`: 1 回の時間
-- `games.<mole|shooting|basket>.tickets-per-point`: 1 点あたりのチケット
+- `games.<mole|shooting|basket|snake>.tickets-per-point`: 1 点あたりのチケット
 - `games.shooting.shots`: 弾の数
 - `games.crane.strength`, `games.crane.drop-chance`, `games.crane.radius`: つかむ強さ、落とす確率、つかめる範囲
 - `prizes-anywhere`: `/arcade prizes` をどこからでも開けるか

@@ -66,4 +66,36 @@ class CoreTest {
         assertEquals(1, Scores.top(top, 1).size());
         assertEquals("2026-W50", Scores.week(LocalDate.of(2026, 12, 12)));
     }
+
+    @Test
+    void snakeMovesTurnsEatsAndDies() {
+        Snake s = new Snake(8, 6, new java.util.Random(1));
+        int head = s.head();
+        s.step();
+        assertEquals(head + 1, s.head());
+        // Straight back is ignored; a turn is made on the next step.
+        s.turn(Snake.Dir.LEFT);
+        s.step();
+        assertEquals(head + 2, s.head());
+        s.turn(Snake.Dir.UP);
+        s.step();
+        assertEquals(head + 2 - 8, s.head());
+        assertEquals(3, s.length());
+        // Into the top wall.
+        for (int i = 0; i < 10 && s.alive(); i++) s.step();
+        assertTrue(!s.alive());
+    }
+
+    @Test
+    void snakeDemoKeepsGoingAWhile() {
+        Snake s = new Snake(16, 15, new java.util.Random(7));
+        int steps = 0;
+        while (s.alive() && steps < 300) {
+            s.autoTurn();
+            s.step();
+            steps++;
+        }
+        assertTrue(steps > 50, "demo died after " + steps);
+        assertTrue(s.score() > 0);
+    }
 }

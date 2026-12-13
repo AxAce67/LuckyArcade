@@ -4,7 +4,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
-record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket) {
+record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Snake snake) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -14,6 +14,8 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     record Shooting(long price, int seconds, int shots, double ticketsPerPoint) {}
 
     record Basket(long price, int seconds, double ticketsPerPoint) {}
+
+    record Snake(long price, double ticketsPerPoint) {}
 
     static Settings read(FileConfiguration c) {
         PackSettings pack = new PackSettings(
@@ -33,7 +35,9 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         Shooting shooting = new Shooting(price(g, 100), seconds(g, 30), Math.max(1, Math.min(99, g.getInt("shots", 15))), perPoint(g));
         g = section(c, "games.basket");
         Basket basket = new Basket(price(g, 100), seconds(g, 40), perPoint(g));
-        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket);
+        g = section(c, "games.snake");
+        Snake snake = new Snake(price(g, 100), perPoint(g));
+        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, snake);
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {

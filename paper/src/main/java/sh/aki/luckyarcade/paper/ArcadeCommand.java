@@ -15,7 +15,7 @@ import sh.aki.luckyarcade.core.Scores;
 
 /** /arcade and its sub-commands: the menu, tickets, prizes, high scores, odds, and the admins' tools. */
 final class ArcadeCommand implements TabExecutor {
-    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME);
+    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, RetroMachine.GAME);
     private final LuckyArcadePlugin plugin;
 
     ArcadeCommand(LuckyArcadePlugin plugin) {
@@ -147,6 +147,7 @@ final class ArcadeCommand implements TabExecutor {
                 Lang.tag("seconds", s.shooting().seconds()), Lang.tag("per", trim(s.shooting().ticketsPerPoint())));
         lang.send(sender, "odds.basket.line", Lang.tag("price", plugin.format(s.basket().price())), Lang.tag("seconds", s.basket().seconds()),
                 Lang.tag("per", trim(s.basket().ticketsPerPoint())));
+        lang.send(sender, "odds.snake.line", Lang.tag("price", plugin.format(s.snake().price())), Lang.tag("per", trim(s.snake().ticketsPerPoint())));
         lang.send(sender, "odds.crane.line", Lang.tag("price", plugin.format(s.crane().price())),
                 Lang.tag("perfect", percent(Grip.perfect(s.crane().strength(), s.crane().dropChance()))),
                 Lang.tag("near", percent(Grip.near(s.crane().strength(), s.crane().dropChance()))));

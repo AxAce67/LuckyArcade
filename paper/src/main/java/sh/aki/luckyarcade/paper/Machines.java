@@ -60,7 +60,7 @@ final class Machines implements Listener {
         spawnLoaded();
     }
 
-    static final java.util.List<String> KINDS = java.util.List.of("crane", "mole", "shooting", "basket", "counter");
+    static final java.util.List<String> KINDS = java.util.List.of("crane", "mole", "shooting", "basket", "retro", "counter");
 
     private static Machine create(String kind, UUID id, String world, int x, int y, int z, int facing) {
         return switch (kind) {
@@ -68,6 +68,7 @@ final class Machines implements Listener {
             case "mole" -> new MoleMachine(id, world, x, y, z, facing);
             case "shooting" -> new ShootingGallery(id, world, x, y, z, facing);
             case "basket" -> new BasketMachine(id, world, x, y, z, facing);
+            case "retro" -> new RetroMachine(id, world, x, y, z, facing);
             case "counter" -> new PrizeCounter(id, world, x, y, z, facing);
             default -> null;
         };

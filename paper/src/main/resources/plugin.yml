@@ -2,7 +2,7 @@ name: LuckyArcade
 version: '${version}'
 main: sh.aki.luckyarcade.paper.LuckyArcadePlugin
 api-version: '1.21.8'
-description: Arcade machines in the world (crane game, whack-a-mole, shooting gallery, basketball) and a prize counter.
+description: Arcade machines in the world (crane game, whack-a-mole, shooting gallery, basketball, a video game cabinet) and a prize counter.
 authors: [AxAce67]
 website: https://github.com/AxAce67/LuckyArcade
 # Money comes through Vault: Vault or VaultUnlocked, with an economy plugin such as Ballast Economy.

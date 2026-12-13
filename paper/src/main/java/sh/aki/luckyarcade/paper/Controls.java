@@ -28,10 +28,24 @@ final class Controls implements Listener {
         else if (m instanceof BasketMachine basket) basket.throwBall(plugin, e.getPlayer());
     }
 
+    /** At the video game cabinet the movement keys steer (the player sits, so they don't walk). */
+    @EventHandler
+    public void onInput(org.bukkit.event.player.PlayerInputEvent e) {
+        if (plugin.machines().playedBy(e.getPlayer()) instanceof RetroMachine retro) {
+            retro.input(e.getPlayer(), e.getInput(), e.getPlayer().getCurrentInput());
+        }
+    }
+
+    /** Getting off the cabinet's stool ends the game there. */
+    @EventHandler
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        if (e.getEntity() instanceof Player p && plugin.machines().playedBy(p) instanceof RetroMachine retro) retro.stoodUp(plugin, p);
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() == Action.PHYSICAL) return;
         Machine m = plugin.machines().playedBy(e.getPlayer());
-        if (m instanceof ShootingGallery || m instanceof MoleMachine || m instanceof BasketMachine) e.setCancelled(true);
+        if (m instanceof ShootingGallery || m instanceof MoleMachine || m instanceof BasketMachine || m instanceof RetroMachine) e.setCancelled(true);
     }
 }

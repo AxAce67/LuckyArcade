@@ -54,3 +54,8 @@ games:
     seconds: 40
     # Tickets for each point. A basket is 2 points. The hoop slides all the time, faster and faster; in the last 15 seconds a basket is 3.
     tickets-per-point: 1
+  # The video game cabinet (/arcade place retro), playing Snake.
+  snake:
+    price: 100
+    # Tickets for each point. A food is 1 point, a golden one 3.
+    tickets-per-point: 1
