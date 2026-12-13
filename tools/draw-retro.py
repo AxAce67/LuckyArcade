@@ -139,7 +139,8 @@ def build():
     # The control panel jutting out under the screen, the coin door under it.
     m.box(-HALF, 0, FACE - 0.1, HALF, PANEL[0], FACE + 0.08, body, faces={"south": (door, door_uv)})
     m.box(-HALF, PANEL[0] - 0.04, FACE - 0.1, HALF, PANEL[1] - 0.04, PANEL_Z, body, faces={"up": (panel, panel_uv)})
-    m.box(-HALF, PANEL[0] - 0.05, PANEL_Z - 0.02, HALF, PANEL[1] - 0.05, PANEL_Z, cyan)
+    # The neon strip along its front edge stands a hair in front of it (on the same plane the two would flicker).
+    m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
     top = PANEL[1] - 0.04
     pz = (FACE + PANEL_Z) / 2
     # The stick: a shaft and a red ball, and two buttons.
