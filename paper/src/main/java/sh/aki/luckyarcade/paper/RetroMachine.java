@@ -121,9 +121,11 @@ final class RetroMachine extends Machine {
         for (float cx : new float[] {-0.3f, 0.3f}) clickable(plugin, at(w, cx, 0, 0.75f), 0.6f, 1.0f);
         // The stool can be clicked to sit down, too.
         clickable(plugin, at(w, 0, 0, STOOL_Z), 0.5f, 0.85f);
-        sign = text(plugin, at(w, 0, 2.29f, 0.59f), 0.45f);
+        sign = text(plugin, at(w, 0, 2.16f, 0.59f), 0.38f);
         sign.setBillboard(Display.Billboard.FIXED);
-        sign.setTransformation(item(new Vector3f(), 0.45f));
+        sign.setTransformation(item(new Vector3f(), 0.38f));
+        // Wrapped to the marquee's width, so a long line doesn't run off its sides.
+        sign.setLineWidth(110);
         sign.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         sign.setShadowed(true);
         best = text(plugin, at(w, 0, 2.85f, 0.2f), 0.4f);
@@ -380,17 +382,16 @@ final class RetroMachine extends Machine {
     }
 
     /**
-     * The chosen game explained right where the player looks (the screen's font has no Japanese): what it is and how to
-     * play, in the action bar, sent again every two seconds so it stays while they choose. The sign over the screen
-     * shows its name and how to use the menu. (Nothing in chat: it would pile up between games.)
+     * The chosen game explained (the screen's font has no Japanese): what it is in the action bar, sent again every two
+     * seconds so it stays while they choose; its name, controls and how to start on the sign over the screen. Both kept
+     * short, to fit. (Nothing in chat: it would pile up between games.)
      */
     private void explain(LuckyArcadePlugin plugin, Player p) {
         String id = chosen().id();
         if (spawned()) {
-            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id))));
+            sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game." + id), "how", sign(plugin, "how." + id))));
         }
-        p.sendActionBar(plugin.lang().get(p, "retro.about", Lang.tag("about", plugin.lang().raw(p, "about." + id)),
-                Lang.tag("how", plugin.lang().raw(p, "how." + id))));
+        p.sendActionBar(plugin.lang().get(p, "retro.about", Lang.tag("about", plugin.lang().raw(p, "about." + id))));
     }
 
     /** Sitting and not playing: the menu, and how to start. */
