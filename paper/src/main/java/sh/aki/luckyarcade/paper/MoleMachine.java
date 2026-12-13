@@ -78,6 +78,14 @@ final class MoleMachine extends Machine {
             if (look != null && look.isValid()) look.setItemStack(plugin.model((golden ? "mole_gold" : "mole") + (hit ? "_hit" : "")));
         }
 
+        /** Back down in its hole: an ordinary mole again, golden or hit as it was. */
+        void plainAgain(LuckyArcadePlugin plugin) {
+            if (up) return;
+            golden = false;
+            colour(false);
+            face(plugin, false);
+        }
+
         void colour(boolean gold) {
             if (body.isEmpty()) return;
             body.get(0).setBlock((gold ? Material.GOLD_BLOCK : Material.BROWN_TERRACOTTA).createBlockData());
@@ -250,6 +258,7 @@ final class MoleMachine extends Machine {
             if (m.up && now >= m.downAt) {
                 m.up = false;
                 m.show(false, 3);
+                if (m.golden) later(plugin, () -> m.plainAgain(plugin), 4);
             }
         }
         if (progress >= 1) {
@@ -325,9 +334,7 @@ final class MoleMachine extends Machine {
         // Crosses for eyes, then down.
         m.face(plugin, true);
         later(plugin, () -> m.show(false, 3), 3);
-        later(plugin, () -> {
-            if (!m.up) m.face(plugin, false);
-        }, 8);
+        later(plugin, () -> m.plainAgain(plugin), 8);
         score += m.golden ? 3 : 1;
         w.playSound(there, m.golden ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.9f, m.golden ? 1.2f : 1.0f);
         w.playSound(there, Sound.ENTITY_SLIME_SQUISH_SMALL, 0.8f, 1.6f);
