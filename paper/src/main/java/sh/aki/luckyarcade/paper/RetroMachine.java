@@ -216,6 +216,11 @@ final class RetroMachine extends Machine {
         World w = sign.getWorld();
         int now = Bukkit.getCurrentTick();
         if (now % 20 == 0) watched = !w.getNearbyPlayers(base(w), 24).isEmpty();
+        // The screen gone anyway (killed by a command, say): hang it again.
+        if (now % 20 == 0 && (frame == null || !frame.isValid())) {
+            parts.remove(frame);
+            screen(plugin, w);
+        }
         if (state != State.IDLE && !seated()) {
             // Off the stool some other way (teleported, the seat gone): end any game and go back to the demo.
             if (state == State.COUNTDOWN || state == State.PLAYING) endGame(plugin);

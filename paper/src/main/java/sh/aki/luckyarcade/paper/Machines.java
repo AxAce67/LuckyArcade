@@ -227,6 +227,20 @@ final class Machines implements Listener {
         if (p.hasPermission("luckyarcade.play")) t.hit(plugin, p, e.getAttacked());
     }
 
+    /**
+     * A machine's parts can't be broken or hurt. (The cabinet's screen is an item frame: hitting one breaks it, or
+     * knocks its map out, before the attack event above is even asked; a creative player breaks even a fixed one.)
+     */
+    @EventHandler
+    public void onHangingBreak(org.bukkit.event.hanging.HangingBreakEvent e) {
+        if (byPart(e.getEntity()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onPartDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (byPart(e.getEntity()) != null) e.setCancelled(true);
+    }
+
     /** Clicking at a machine must not break the ground under it or its barriers, nor build into it. */
     @EventHandler(ignoreCancelled = true)
     public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
