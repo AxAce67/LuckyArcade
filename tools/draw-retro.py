@@ -126,9 +126,10 @@ def coin_door():
 
 def rounded(m, cx, y0, y1, cz, r, t):
     """A short round-ish column: two crossing boxes and a middle one, so its corners are cut."""
+    # (Each a hair taller than the last, so their tops and bottoms never share a plane and flicker.)
     m.box(cx - r, y0, cz - r * 0.6, cx + r, y1, cz + r * 0.6, t)
-    m.box(cx - r * 0.6, y0, cz - r, cx + r * 0.6, y1, cz + r, t)
-    m.box(cx - r * 0.85, y0, cz - r * 0.85, cx + r * 0.85, y1, cz + r * 0.85, t)
+    m.box(cx - r * 0.6, y0 - 0.002, cz - r, cx + r * 0.6, y1 + 0.002, cz + r, t)
+    m.box(cx - r * 0.85, y0 - 0.001, cz - r * 0.85, cx + r * 0.85, y1 + 0.001, cz + r * 0.85, t)
 
 
 def build():
