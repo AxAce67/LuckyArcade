@@ -37,7 +37,7 @@ import sh.aki.luckyarcade.core.Tickets;
 final class RetroMachine extends Machine {
     static final String KIND = "retro";
     static final String GAME = "snake";
-    private static final float STOOL_Z = 1.55f;
+    private static final float STOOL_Z = 1.35f;
     /** The seat's height: a sitting player's hips come a little above where they ride. */
     private static final float SEAT_Y = 0.3f;
     private static final int COLS = 16;

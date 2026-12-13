@@ -28,7 +28,8 @@ SCREEN = (1.0, 2.0)
 MARQUEE = (2.1, 2.55)
 PANEL = (0.86, 1.0)  # the control panel's front and back heights
 PANEL_Z = 0.95
-STOOL_Z = 1.55
+CONTROLS_AT = 0.6  # how far from the back of the panel's top to its front the stick and buttons stand
+STOOL_Z = 1.35
 STOOL_TOP = 0.8  # a tall bar stool, so a seated player looks straight at the screen
 
 BODY = (34, 20, 64)
@@ -44,16 +45,23 @@ def side_art():
     img, d, (pw, ph), uv = picture(w, h, 512)
     for y in range(int(ph)):
         t = y / ph
-        d.line([(0, y), (pw, y)], fill=(int(34 + 50 * t), int(20 + 10 * t), int(64 + 40 * (1 - t)), 255))
+        d.line([(0, y), (pw, y)], fill=(int(120 - 70 * t), int(50 - 20 * t), int(190 - 80 * t), 255))
     rnd = random.Random(8)
-    for _ in range(60):
-        x, y = rnd.uniform(0, pw), rnd.uniform(0, ph * 0.6)
-        d.point((x, y), fill=(255, 255, 255, 255))
+    for _ in range(90):
+        x, y = rnd.uniform(0, pw), rnd.uniform(0, ph * 0.55)
+        r = rnd.choice((1, 1, 2))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 255))
+    # Two neon zigzags across the middle, and a sunset of stripes low down.
     pts = []
     for i in range(9):
-        pts.append((i * pw / 8, ph * (0.62 if i % 2 == 0 else 0.5)))
-    d.line(pts, fill=CYAN + (255,), width=6)
-    d.line([(x, y + 16) for x, y in pts], fill=PINK + (255,), width=6)
+        pts.append((i * pw / 8, ph * (0.6 if i % 2 == 0 else 0.48)))
+    d.line(pts, fill=CYAN + (255,), width=10)
+    d.line([(x, y + 26) for x, y in pts], fill=PINK + (255,), width=10)
+    for k in range(5):
+        y = ph * (0.78 + k * 0.04)
+        d.rectangle([0, y, pw, y + ph * 0.018], fill=(255, 150 - k * 20, 60 + k * 20, 255))
+    # Neon edging all round.
+    d.rectangle([0, 0, pw - 1, ph - 1], outline=CYAN + (255,), width=6)
     return img, uv
 
 
@@ -67,36 +75,60 @@ def marquee():
 
 
 def bezel():
-    """Black glossy frame with a thin neon line round the screen's opening."""
-    img = Image.new("RGBA", (32, 32), BLACK + (255,))
+    """Black, a little purple towards the bottom."""
+    img = Image.new("RGBA", (32, 32))
+    for y in range(32):
+        for x in range(32):
+            img.putpixel((x, y), (14 + y // 4, 12, 18 + y // 2, 255))
     return img
 
 
 def panel_art():
-    w, h = 2 * HALF, PANEL_Z - FACE
+    """The panel's top, from just inside the cabinet (the top of the picture) to its front edge."""
+    w, h = 2 * HALF, PANEL_Z - (FACE - 0.1)
     img, d, (pw, ph), uv = picture(w, h, 512)
     d.rectangle([0, 0, pw, ph], fill=(24, 24, 32, 255))
-    # Rings round where the stick and the buttons stand.
-    for cx, col in ((0.3, (200, 40, 40)), (0.62, CYAN), (0.78, PINK)):
+    cy = ph * CONTROLS_AT
+    # Rings round where the stick and the buttons stand, and a little 1P label.
+    for cx, col in ((0.3, (230, 50, 50)), (0.62, CYAN), (0.78, PINK)):
         x = cx * pw
-        r = ph * 0.28
-        d.ellipse([x - r, ph * 0.5 - r, x + r, ph * 0.5 + r], outline=col + (255,), width=3)
-    d.rectangle([0, ph - 6, pw, ph], fill=CYAN + (255,))
+        r = ph * 0.2
+        d.ellipse([x - r, cy - r, x + r, cy + r], outline=col + (255,), width=3)
+    f = font(int(ph * 0.14))
+    d.text((pw * 0.06, cy - ph * 0.08), "1P", font=f, fill=YELLOW + (255,))
     return img, uv
 
 
 def coin_door():
+    """Under the panel: purple with neon lines, INSERT COIN, and a chrome door with two glowing red coin slots."""
     w, h = 2 * HALF, PANEL[0]
     img, d, (pw, ph), uv = picture(w, h, 512)
-    d.rectangle([0, 0, pw, ph], fill=BODY + (255,))
-    dx0, dx1, dy0, dy1 = pw * 0.32, pw * 0.68, ph * 0.18, ph * 0.62
-    d.rounded_rectangle([dx0, dy0, dx1, dy1], radius=6, fill=(150, 150, 160, 255), outline=(220, 220, 230, 255), width=3)
+    for y in range(int(ph)):
+        t = y / ph
+        d.line([(0, y), (pw, y)], fill=(int(70 - 40 * t), int(30 - 14 * t), int(130 - 70 * t), 255))
+    d.rectangle([0, 0, pw, 8], fill=PINK + (255,))
+    for k, col in enumerate((CYAN, PINK)):
+        y = ph * (0.12 + 0.05 * k)
+        d.line([(0, y), (pw, y)], fill=col + (255,), width=4)
+    f = font(int(ph * 0.09))
+    text = "INSERT COIN"
+    tw = d.textlength(text, font=f)
+    d.text(((pw - tw) / 2, ph * 0.22), text, font=f, fill=YELLOW + (255,), stroke_width=2, stroke_fill=(90, 40, 0, 255))
+    dx0, dx1, dy0, dy1 = pw * 0.3, pw * 0.7, ph * 0.36, ph * 0.8
+    d.rounded_rectangle([dx0, dy0, dx1, dy1], radius=8, fill=(160, 160, 172, 255), outline=(230, 230, 240, 255), width=4)
     for k in range(2):
         x = dx0 + (dx1 - dx0) * (0.3 + 0.4 * k)
-        d.rectangle([x - 10, dy0 + 20, x + 10, dy0 + 60], fill=(40, 10, 10, 255), outline=(255, 80, 60, 255), width=2)
-        d.rectangle([x - 3, dy0 + 28, x + 3, dy0 + 52], fill=(10, 10, 10, 255))
-    d.rectangle([0, 0, pw, 6], fill=PINK + (255,))
+        d.rounded_rectangle([x - 16, dy0 + 18, x + 16, dy0 + 78], radius=4, fill=(255, 60, 50, 255), outline=(255, 190, 170, 255), width=3)
+        d.rectangle([x - 3, dy0 + 28, x + 3, dy0 + 68], fill=(20, 6, 6, 255))
+    d.rectangle([0, ph - 10, pw, ph], fill=CYAN + (255,))
     return img, uv
+
+
+def rounded(m, cx, y0, y1, cz, r, t):
+    """A short round-ish column: two crossing boxes and a middle one, so its corners are cut."""
+    m.box(cx - r, y0, cz - r * 0.6, cx + r, y1, cz + r * 0.6, t)
+    m.box(cx - r * 0.6, y0, cz - r, cx + r * 0.6, y1, cz + r, t)
+    m.box(cx - r * 0.85, y0, cz - r * 0.85, cx + r * 0.85, y1, cz + r * 0.85, t)
 
 
 def build():
@@ -133,6 +165,12 @@ def build():
     # Neon edges along the front of the sides.
     for x0 in (-HALF - 0.01, HALF - 0.02):
         m.box(x0, 0, FACE - 0.05, x0 + 0.03, MARQUEE[1], FACE, cyan)
+        m.box(x0, 0, BACK - 0.01, x0 + 0.03, MARQUEE[1], BACK + 0.04, pink)
+    # A neon frame round the screen, standing out of the bezel.
+    n = 0.025
+    for x0, y0, x1, y1 in ((-0.5 - n, SCREEN[0] - n, 0.5 + n, SCREEN[0]), (-0.5 - n, SCREEN[1], 0.5 + n, SCREEN[1] + n),
+                           (-0.5 - n, SCREEN[0], -0.5, SCREEN[1]), (0.5, SCREEN[0], 0.5 + n, SCREEN[1])):
+        m.box(x0, y0, FACE - 0.1, x1, y1, FACE + 0.05, cyan)
     # The marquee, leaning out a little over the screen, lit (its words are a display in front).
     m.box(-HALF, MARQUEE[0], FACE - 0.15, HALF, MARQUEE[1], FACE + 0.08, black, faces={"south": (mq, mq_uv)})
     m.box(-HALF - 0.02, MARQUEE[1], BACK, HALF + 0.02, MARQUEE[1] + 0.04, FACE + 0.1, pink)
@@ -142,20 +180,26 @@ def build():
     # The neon strip along its front edge stands a hair in front of it (on the same plane the two would flicker).
     m.box(-HALF - 0.005, PANEL[0] - 0.05, PANEL_Z, HALF + 0.005, PANEL[0] - 0.01, PANEL_Z + 0.012, cyan)
     top = PANEL[1] - 0.04
-    pz = (FACE + PANEL_Z) / 2
-    # The stick: a shaft and a red ball, and two buttons.
+    pz = FACE - 0.1 + CONTROLS_AT * (PANEL_Z - (FACE - 0.1))
+    # The stick: a black dust cover, a thin shaft and a smaller round red ball.
     sx = -HALF + 0.3 * 2 * HALF
-    m.box(sx - 0.015, top, pz - 0.015, sx + 0.015, top + 0.12, pz + 0.015, steel)
-    m.box(sx - 0.045, top + 0.1, pz - 0.045, sx + 0.045, top + 0.19, pz + 0.045, red)
+    rounded(m, sx, top, top + 0.01, pz, 0.04, black)
+    m.box(sx - 0.008, top, pz - 0.008, sx + 0.008, top + 0.1, pz + 0.008, steel)
+    rounded(m, sx, top + 0.085, top + 0.145, pz, 0.032, red)
+    m.box(sx - 0.02, top + 0.075, pz - 0.02, sx + 0.02, top + 0.155, pz + 0.02, red)
+    # Two round buttons in chrome rings.
     for frac, col in ((0.62, cyan), (0.78, pink)):
         bx = -HALF + frac * 2 * HALF
-        m.box(bx - 0.04, top, pz - 0.04, bx + 0.04, top + 0.03, pz + 0.04, col)
+        rounded(m, bx, top, top + 0.012, pz, 0.045, steel)
+        rounded(m, bx, top + 0.012, top + 0.04, pz, 0.033, col)
     # The stool in front: a round-ish seat on a chrome pole and a foot.
-    for w, y0, y1 in ((0.17, STOOL_TOP - 0.1, STOOL_TOP - 0.02), (0.13, STOOL_TOP - 0.02, STOOL_TOP)):
-        m.box(-w, y0, STOOL_Z - w, w, y1, STOOL_Z + w, seat)
-    m.box(-0.03, 0.03, STOOL_Z - 0.03, 0.03, STOOL_TOP - 0.1, STOOL_Z + 0.03, steel)
-    m.box(-0.12, 0.3, STOOL_Z - 0.12, 0.12, 0.33, STOOL_Z + 0.12, steel)  # a foot ring
-    m.box(-0.15, 0, STOOL_Z - 0.15, 0.15, 0.03, STOOL_Z + 0.15, steel)
+    # A thick round cushion with a chrome band under it, a pole, a foot ring and a round foot.
+    rounded(m, 0, STOOL_TOP - 0.14, STOOL_TOP - 0.11, STOOL_Z, 0.2, steel)
+    rounded(m, 0, STOOL_TOP - 0.11, STOOL_TOP - 0.02, STOOL_Z, 0.21, seat)
+    rounded(m, 0, STOOL_TOP - 0.02, STOOL_TOP, STOOL_Z, 0.17, seat)
+    m.box(-0.03, 0.03, STOOL_Z - 0.03, 0.03, STOOL_TOP - 0.14, STOOL_Z + 0.03, steel)
+    rounded(m, 0, 0.3, 0.33, STOOL_Z, 0.13, steel)
+    rounded(m, 0, 0, 0.03, STOOL_Z, 0.17, steel)
     m.save("retro_cabinet")
 
 
