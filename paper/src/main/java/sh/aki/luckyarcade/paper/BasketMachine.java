@@ -91,7 +91,8 @@ final class BasketMachine extends Machine {
     /** Where the hoop is in its sliding, in turns, and a second slower sway mixed in so its path doesn't repeat. */
     private double phase;
     private double sway;
-    private double swayRate;
+    private double swayRate = 1.0 / 97;
+    private boolean watched;
     private boolean slideTold;
     private int score;
     private int lastThrow;
@@ -191,10 +192,9 @@ final class BasketMachine extends Machine {
         int now = Bukkit.getCurrentTick();
         for (Ball b : new ArrayList<>(balls)) fly(plugin, w, b);
         if (state != State.PLAYING) {
-            if (hoopX != 0) {
-                hoopX = 0;
-                placeHoop(10);
-            }
+            // Before a game the hoop slides slowly too, while someone is near enough to see.
+            if (now % 20 == 0) watched = !w.getNearbyPlayers(base(w), 24).isEmpty();
+            if (watched) slide(SLIDE_SLOW);
             return;
         }
         Player p = Bukkit.getPlayer(player);
@@ -210,11 +210,16 @@ final class BasketMachine extends Machine {
         // The hoop slides all the time, so aiming once isn't enough: slowly at first, quicker towards the end.
         float done = (float) (now - startTick) / Math.max(1, slideFrom - startTick);
         int trip = now >= slideFrom ? SLIDE_LAST : Math.round(SLIDE_SLOW + (SLIDE_FAST - SLIDE_SLOW) * Math.min(1, done));
+        slide(trip);
+        if ((now - startTick) % 4 == 0) status(plugin);
+    }
+
+    /** Moves the hoop on by one tick of a trip there and back taking {@code trip} ticks. */
+    private void slide(int trip) {
         phase += 1.0 / trip;
         sway += swayRate;
         hoopX = (float) (SLIDE * (0.75 * Math.sin(2 * Math.PI * phase) + 0.25 * Math.sin(2 * Math.PI * sway)));
         placeHoop(1);
-        if ((now - startTick) % 4 == 0) status(plugin);
     }
 
     private void status(LuckyArcadePlugin plugin) {
@@ -258,9 +263,8 @@ final class BasketMachine extends Machine {
         endTick = now + seconds * 20;
         slideFrom = endTick - Math.min(15, seconds / 3) * 20;
         slideTold = false;
+        // Carry on from where the hoop is, with a new sway.
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        phase = r.nextDouble();
-        sway = r.nextDouble();
         swayRate = 1.0 / (70 + r.nextInt(60));
         lastThrow = 0;
         state = State.PLAYING;
