@@ -26,27 +26,39 @@ import org.bukkit.map.MapView;
 import org.bukkit.scheduler.BukkitTask;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import sh.aki.luckyarcade.core.Snake;
+import java.util.Random;
+import java.util.function.Function;
 import sh.aki.luckyarcade.core.Tickets;
+import sh.aki.luckyarcade.core.screen.BlocksGame;
+import sh.aki.luckyarcade.core.screen.BricksGame;
+import sh.aki.luckyarcade.core.screen.DodgeGame;
+import sh.aki.luckyarcade.core.screen.MergeGame;
+import sh.aki.luckyarcade.core.screen.ScreenGame;
+import sh.aki.luckyarcade.core.screen.SnakeGame;
 
 /**
  * A video game cabinet: a screen (a map in an item frame, so it shows without the pack too), a control panel and a
- * stool. Pay, sit down, and steer with the movement keys (W up, S down, A left, D right); sneak to stand up. It plays
- * Snake: eat to grow, don't hit a wall or yourself. While nobody plays, the screen runs a demo.
+ * stool. Sit down (free), pick a game on the screen with W and S, and Space pays and starts it; the movement keys and
+ * Space play it; sneak to stand up. While nobody sits, the screen runs a Snake demo.
  */
 final class RetroMachine extends Machine {
     static final String KIND = "retro";
-    static final String GAME = "snake";
+    /** The games on the menu, in order, with their screen titles and colours. */
+    private record Entry(String id, String title, int colour, Function<Random, ScreenGame> make) {}
+
+    private static final List<Entry> ENTRIES = List.of(
+            new Entry("snake", "SNAKE", ScreenGame.GREEN, r -> new SnakeGame(r, 0, false)),
+            new Entry("merge", "MERGE", ScreenGame.ORANGE, MergeGame::new),
+            new Entry("bricks", "BRICKS", ScreenGame.CYAN, BricksGame::new),
+            new Entry("blocks", "BLOCKS", ScreenGame.PURPLE, BlocksGame::new),
+            new Entry("dodge", "DODGE", ScreenGame.YELLOW, DodgeGame::new));
+    static final List<String> GAMES = ENTRIES.stream().map(Entry::id).toList();
     private static final float STOOL_Z = 1.35f;
     /** The seat's height: a sitting player's hips come a little above where they ride. */
     private static final float SEAT_Y = 0.3f;
-    private static final int COLS = 16;
-    private static final int ROWS = 15;
-    private static final int CELL = 8;
-    private static final int TOP = 8;
     private static final int COUNTDOWN = 60;
 
-    /** IDLE: nobody on the stool, the demo runs. SEATED: someone sits, the title waits for them to start. */
+    /** IDLE: nobody on the stool, the demo runs. SEATED: someone sits, the menu waits for them to pick and start. */
     private enum State { IDLE, SEATED, COUNTDOWN, PLAYING, OVER }
 
     private final Screen screen = new Screen();
@@ -56,21 +68,19 @@ final class RetroMachine extends Machine {
     private TextDisplay sign;
     private TextDisplay best;
     private State state = State.IDLE;
-    private Snake snake;
+    /** The game being played (or the demo, while idle). */
+    private ScreenGame game;
+    /** The menu's choice. */
+    private int choice;
     private UUID player;
     private String playerName;
     private int stateTick;
-    /** The tick the next step is due, with its fraction: the pace is rarely a whole number of ticks. */
-    private double nextStep;
-    private int lastStep;
+    /** The keys the player holds now, from the last input they sent. */
+    private org.bukkit.Input keys;
     /** When the player last sneaked to stand up; a second sneak soon after really stands them up. */
     private int standAsked = -1000;
     /** Sneaked a second time soon after the first: really standing up. */
     private boolean standConfirmed;
-    /** A "+1" over where food was just eaten: the cell, the words, and how many more steps it shows. */
-    private int popCell = -1;
-    private String popText = "";
-    private int popSteps;
     private boolean watched;
     private BukkitTask task;
 
@@ -117,7 +127,7 @@ final class RetroMachine extends Machine {
         sign.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         sign.setShadowed(true);
         best = text(plugin, at(w, 0, 2.85f, 0.2f), 0.4f);
-        snake = null;
+        game = null;
         state = State.IDLE;
         showIdle(plugin);
         if (task != null) task.cancel();
@@ -176,17 +186,22 @@ final class RetroMachine extends Machine {
         return (float) Math.toDegrees(Math.atan2(-(to.getX() - from.getX()), to.getZ() - from.getZ()));
     }
 
-    private void showIdle(LuckyArcadePlugin plugin) {
-        if (!spawned()) return;
-        sign.text(MiniText.of(sign(plugin, "sign.retro.idle", "game", sign(plugin, "game.snake"),
-                "price", plugin.format(plugin.settings().snake().price()))));
-        var top = plugin.book().top(GAME, true, 1);
-        best.text(MiniText.of(top.isEmpty() ? sign(plugin, "sign.best.none")
-                : sign(plugin, "sign.best", "name", MiniText.escape(top.get(0).name()), "score", top.get(0).score())));
+    private Entry chosen() {
+        return ENTRIES.get(choice);
     }
 
-    private int hiScore(LuckyArcadePlugin plugin) {
-        var top = plugin.book().top(GAME, true, 1);
+    private Settings.Video price(LuckyArcadePlugin plugin) {
+        return plugin.settings().video(chosen().id());
+    }
+
+    private void showIdle(LuckyArcadePlugin plugin) {
+        if (!spawned()) return;
+        sign.text(MiniText.of(sign(plugin, "sign.retro.idle", "game", sign(plugin, "game.retro"))));
+        best.text(MiniText.of(""));
+    }
+
+    private int hiScore(LuckyArcadePlugin plugin, String id) {
+        var top = plugin.book().top(id, true, 1);
         return top.isEmpty() ? 0 : (int) top.get(0).score();
     }
 
@@ -205,87 +220,77 @@ final class RetroMachine extends Machine {
             leave(plugin);
             return;
         }
+        int t = now - stateTick;
         switch (state) {
             case IDLE -> {
                 if (!watched) return;
-                // The demo: a snake playing by itself, a new one when it dies.
-                if (snake == null || !snake.alive()) snake = new Snake(COLS, ROWS, ThreadLocalRandom.current());
-                if (now >= nextStep) {
-                    snake.autoTurn();
-                    snake.step();
-                    nextStep = now + 3;
-                    drawDemo(plugin, now);
+                // The demo: a snake playing by itself, a new one when it dies; the cabinet's name over it.
+                if (game == null || game.over()) game = new SnakeGame(ThreadLocalRandom.current(), 0, true);
+                game.tick(ScreenGame.Held.NONE);
+                if (game.dirty()) {
+                    game.draw(screen, -1);
+                    screen.box(10, 34, 108, 50, ScreenGame.BLACK);
+                    screen.big("ARCADE", 64, 40, 3, ScreenGame.PINK);
+                    if ((now / 10) % 2 == 0) screen.big("5 GAMES", 64, 70, 1, ScreenGame.WHITE);
                     send(w);
                 }
             }
             case SEATED -> {
-                if ((now - stateTick) % 10 == 0) {
-                    drawReady(plugin, now - stateTick);
+                if (t % 10 == 0) {
+                    drawMenu(plugin, t);
                     send(w);
                 }
             }
             case COUNTDOWN -> {
-                int left = COUNTDOWN - (now - stateTick);
+                int left = COUNTDOWN - t;
                 if (left <= 0) {
                     state = State.PLAYING;
                     stateTick = now;
-                    nextStep = now;
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 2f);
-                } else if (left % 20 == 0 || now == stateTick) {
-                    drawBoard(plugin, true);
-                    screen.big(String.valueOf((left + 19) / 20), 64, 52, 3, Screen.YELLOW);
+                } else if (left % 20 == 0 || t == 0) {
+                    game.draw(screen, -1);
+                    screen.big(String.valueOf((left + 19) / 20), 64, 52, 3, ScreenGame.YELLOW);
                     send(w);
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.4f);
                 }
             }
             case PLAYING -> {
-                if (now < (int) Math.floor(nextStep)) return;
-                int points = snake.step();
-                lastStep = now;
-                if (points > 0) {
-                    popCell = snake.head();
-                    popText = "+" + points;
-                    popSteps = 4;
-                } else if (popSteps > 0) {
-                    popSteps--;
-                }
-                // Due again a step's time after the last was due (not after now), so the pace stays even; a step
-                // brought forward by a turn starts the count afresh.
-                nextStep = Math.max(nextStep, now) + snake.ticksPerStep();
-                if (nextStep < now) nextStep = now;
+                int points = game.tick(held());
                 if (points > 0) {
                     Location c = at(w, 0, 1.5f, 1.0f);
-                    w.playSound(c, points > 1 ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, points > 1 ? 1.2f : 1.6f);
+                    boolean big = points >= 3;
+                    w.playSound(c, big ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, big ? 1.2f : 1.6f);
                 }
-                drawBoard(plugin, true);
-                if (!snake.alive()) {
+                if (game.over()) {
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
                     endGame(plugin);
+                    game.draw(screen, 0);
+                    send(w);
+                } else if (game.dirty()) {
+                    game.draw(screen, -1);
+                    send(w);
                 }
-                send(w);
             }
             case OVER -> {
-                // The snake blinks three times, then GAME OVER and the score stay a moment, then the title again (still
-                // sitting, ready for another go). Left early (no snake), straight to the title.
-                int t = now - stateTick;
-                if (snake == null) {
+                // The game's closing flourish (a blink), then GAME OVER and the score a moment, then the menu again
+                // (still sitting, ready for another go). Left early (no game), straight to the menu.
+                if (game == null) {
                     seatedAgain(plugin);
-                } else if (t < 24 && t % 4 == 0) {
-                    drawBoard(plugin, (t / 4) % 2 == 1);
+                } else if (t <= 30 && t % 2 == 0) {
+                    game.draw(screen, t);
                     send(w);
-                } else if (t == 24) {
-                    drawBoard(plugin, true);
-                    screen.box(14, 44, 100, 40, Screen.BLACK);
-                    screen.box(14, 44, 100, 1, Screen.PINK);
-                    screen.box(14, 83, 100, 1, Screen.PINK);
-                    screen.big("GAME OVER", 64, 50, 1, Screen.PINK);
-                    screen.big("SCORE " + snake.score(), 64, 66, 1, Screen.YELLOW);
-                    send(w);
-                } else if (t >= 84) {
+                } else if (t >= 90) {
                     seatedAgain(plugin);
                 }
             }
         }
+    }
+
+    /** The keys held now (only the player's own, and only while playing). */
+    private ScreenGame.Held held() {
+        org.bukkit.Input k = keys;
+        if (k == null) return ScreenGame.Held.NONE;
+        return new ScreenGame.Held(k.isForward(), k.isBackward(), k.isLeft(), k.isRight(), k.isJump());
     }
 
     private boolean seated() {
@@ -293,105 +298,34 @@ final class RetroMachine extends Machine {
         return p != null && seat != null && seat.isValid() && seat.getPassengers().contains(p);
     }
 
-    /** Draws the playing field: the score bar, the grid in a neon border, the food, the snake (unless blinked off). */
-    private void drawBoard(LuckyArcadePlugin plugin, boolean showSnake) {
-        screen.clear(Screen.BG);
-        screen.box(0, 0, 128, TOP, Screen.BAR);
-        screen.text("SCORE " + snake.score(), 2, 1, Screen.WHITE);
-        String hi = "HI " + Math.max(hiScore(plugin), snake.score());
-        screen.text(hi, 126 - screen.width(hi), 1, Screen.YELLOW);
-        for (int cy = 0; cy < ROWS; cy++) {
-            for (int cx = 0; cx < COLS; cx++) {
-                if ((cx + cy) % 2 == 0) screen.box(cx * CELL, TOP + cy * CELL, CELL, CELL, Screen.BG2);
+    /** The menu while someone sits: the games, the chosen one lit, its best three and price, and how to start. */
+    private void drawMenu(LuckyArcadePlugin plugin, int t) {
+        Entry e = chosen();
+        screen.clear(ScreenGame.BG);
+        screen.box(0, 0, 128, 12, ScreenGame.BAR);
+        screen.big("SELECT GAME", 64, 2, 1, ScreenGame.WHITE);
+        for (int i = 0; i < ENTRIES.size(); i++) {
+            Entry it = ENTRIES.get(i);
+            int y = 16 + i * 12;
+            boolean on = i == choice;
+            if (on) {
+                screen.box(14, y - 1, 100, 11, it.colour());
+                screen.box(15, y, 98, 9, ScreenGame.BLACK);
+                if ((t / 10) % 2 == 0) screen.text(">", 18, y + 1, it.colour());
             }
+            screen.box(26, y + 2, 5, 5, it.colour());
+            screen.text(it.title(), 36, y + 1, on ? ScreenGame.WHITE : ScreenGame.GREY);
         }
-        // The walls: a neon line round the field (the cells leave their outer pixel free).
-        screen.box(0, TOP, 128, 1, Screen.CYAN);
-        screen.box(0, 127, 128, 1, Screen.CYAN);
-        screen.box(0, TOP, 1, 128 - TOP, Screen.CYAN);
-        screen.box(127, TOP, 1, 128 - TOP, Screen.CYAN);
-        if (snake.food() >= 0) apple(snake.food(), Screen.RED, Screen.PINK, false);
-        if (snake.gold() >= 0 && (snake.goldLeft() > 10 || snake.goldLeft() % 2 == 0)) {
-            apple(snake.gold(), Screen.YELLOW, Screen.WHITE, (snake.goldLeft() / 2) % 2 == 0);
-        }
-        if (showSnake) drawSnake();
-        if (popSteps > 0 && popCell >= 0) {
-            int x = (popCell % COLS) * CELL + 4, y = TOP + (popCell / COLS) * CELL - 9;
-            screen.big(popText, Math.max(8, Math.min(120, x)), Math.max(TOP + 1, y), 1, Screen.YELLOW);
-        }
-    }
-
-    /** The snake as one body: each cell joined to the next, a lighter head with eyes looking the way it goes. */
-    private void drawSnake() {
-        int prev = -1;
-        int i = 0;
-        for (int c : snake.body()) {
-            java.awt.Color col = i == 0 ? Screen.HEAD : i % 2 == 0 ? Screen.GREEN : Screen.GREEN2;
-            int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
-            screen.box(x + 1, y + 1, 6, 6, col);
-            if (prev >= 0) {
-                // Fill the gap between this cell and the one before it.
-                int px = (prev % COLS) * CELL, py = TOP + (prev / COLS) * CELL;
-                if (px == x) screen.box(x + 1, Math.min(y, py) + 7, 6, 2, col);
-                else screen.box(Math.min(x, px) + 7, y + 1, 2, 6, col);
-            }
-            prev = c;
-            i++;
-        }
-        int h = snake.head();
-        int hx = (h % COLS) * CELL, hy = TOP + (h / COLS) * CELL;
-        Snake.Dir d = snake.dir();
-        int ex = hx + 3 + d.dx * 2, ey = hy + 3 + d.dy * 2;
-        if (d.dx != 0) {
-            screen.box(ex, ey - 2, 2, 2, Screen.BLACK);
-            screen.box(ex, ey + 2, 2, 2, Screen.BLACK);
-        } else {
-            screen.box(ex - 2, ey, 2, 2, Screen.BLACK);
-            screen.box(ex + 2, ey, 2, 2, Screen.BLACK);
-        }
-    }
-
-    /** An apple in a cell: a round fruit with a shine, a brown stem and a green leaf; a golden one twinkles. */
-    private void apple(int c, java.awt.Color fruit, java.awt.Color shine, boolean twinkle) {
-        int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
-        screen.box(x + 2, y + 2, 4, 6, fruit);
-        screen.box(x + 1, y + 3, 6, 4, fruit);
-        screen.box(x + 2, y + 3, 1, 2, shine);
-        screen.box(x + 4, y, 1, 2, Screen.BROWN);
-        screen.box(x + 5, y + 1, 2, 1, Screen.GREEN);
-        if (twinkle) {
-            screen.box(x + 7, y, 1, 1, Screen.WHITE);
-            screen.box(x, y + 7, 1, 1, Screen.WHITE);
-        }
-    }
-
-    private void drawDemo(LuckyArcadePlugin plugin, int now) {
-        drawBoard(plugin, true);
-        screen.box(10, 34, 108, 50, Screen.BLACK);
-        screen.big("SNAKE", 64, 40, 3, Screen.GREEN);
-        if ((now / 10) % 2 == 0) screen.big("PRESS START", 64, 70, 1, Screen.WHITE);
-    }
-
-    /** The title while someone sits: the best three, and how to start (blinking). */
-    private void drawReady(LuckyArcadePlugin plugin, int t) {
-        screen.clear(Screen.BG);
-        screen.box(0, 0, 128, 3, Screen.GREEN);
-        screen.box(0, 125, 128, 3, Screen.GREEN);
-        screen.big("SNAKE", 64, 10, 3, Screen.GREEN);
-        screen.big("BEST", 64, 42, 1, Screen.YELLOW);
-        var top = plugin.book().top(GAME, true, 3);
+        // The chosen game's best three.
+        var top = plugin.book().top(e.id(), true, 3);
+        screen.box(0, 77, 128, 1, e.colour());
         for (int i = 0; i < 3; i++) {
             String line = i < top.size() ? (i + 1) + ". " + top.get(i).name() + "  " + top.get(i).score() : (i + 1) + ". ---";
-            screen.big(line, 64, 54 + i * 11, 1, i == 0 ? Screen.WHITE : Screen.GREEN2);
+            screen.text(line, 6, 80 + i * 9, i == 0 ? ScreenGame.YELLOW : ScreenGame.GREY);
         }
-        if ((t / 10) % 2 == 0) screen.big("PRESS SPACE", 64, 98, 1, Screen.PINK);
-        screen.big(plainPrice(plugin), 64, 110, 1, Screen.WHITE);
-    }
-
-    /** The price for the screen (its font has no yen sign or Japanese): digits only. */
-    private static String plainPrice(LuckyArcadePlugin plugin) {
-        long price = plugin.settings().snake().price();
-        return price <= 0 ? "FREE PLAY" : "1 PLAY " + price;
+        if ((t / 10) % 2 == 0) screen.big("PRESS SPACE", 64, 108, 1, ScreenGame.PINK);
+        String price = price(plugin).price() <= 0 ? "FREE PLAY" : "1 PLAY " + price(plugin).price();
+        screen.text(price, 126 - screen.width(price), 119, ScreenGame.WHITE);
     }
 
     private void send(World w) {
@@ -439,62 +373,74 @@ final class RetroMachine extends Machine {
         s.setPitch(10);
         p.teleport(s);
         seat.addPassenger(p);
+        keys = null;
         seatedAgain(plugin);
     }
 
-    /** Sitting and not playing: the title screen, and how to start. */
+    /** Sitting and not playing: the menu, and how to start. */
     private void seatedAgain(LuckyArcadePlugin plugin) {
         Player p = player == null ? null : Bukkit.getPlayer(player);
         if (p == null) return;
         state = State.SEATED;
         stateTick = Bukkit.getCurrentTick();
-        snake = null;
-        plugin.lang().send(p, "snake.seated", Lang.tag("price", plugin.format(plugin.settings().snake().price())));
-        sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game.snake"), "name", MiniText.escape(playerName))));
+        game = null;
+        plugin.lang().send(p, "retro.seated");
+        sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game.retro"), "name", MiniText.escape(playerName))));
+        if (spawned()) {
+            drawMenu(plugin, 0);
+            send(sign.getWorld());
+        }
     }
 
     private void startGame(LuckyArcadePlugin plugin, Player p) {
         if (state != State.SEATED) return;
-        if (!plugin.charge(p, plugin.settings().snake().price())) return;
-        snake = new Snake(COLS, ROWS, ThreadLocalRandom.current());
-        popSteps = 0;
+        if (!plugin.charge(p, price(plugin).price())) return;
+        Entry e = chosen();
+        game = e.id().equals("snake") ? new SnakeGame(ThreadLocalRandom.current(), hiScore(plugin, "snake"), false)
+                : e.make().apply(ThreadLocalRandom.current());
         state = State.COUNTDOWN;
         stateTick = Bukkit.getCurrentTick();
         standAsked = -1000;
         standConfirmed = false;
-        plugin.lang().send(p, "snake.start");
-        sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game.snake"), "name", MiniText.escape(playerName))));
+        plugin.lang().send(p, "retro.start", Lang.tag("game", plugin.lang().raw(p, "game." + e.id())),
+                Lang.tag("how", plugin.lang().raw(p, "how." + e.id())));
+        sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game." + e.id()), "name", MiniText.escape(playerName))));
     }
 
-    /** A movement key went down: turn the snake. Space, while sitting at the title, starts a game. */
+    /** The keys changed: in the menu W and S choose and Space starts; in a game, each key going down goes to it. */
     void input(LuckyArcadePlugin plugin, Player p, org.bukkit.Input in, org.bukkit.Input was) {
         if (!p.getUniqueId().equals(player)) return;
+        keys = in;
         if (state == State.SEATED) {
+            int move = (in.isBackward() && !was.isBackward() || in.isRight() && !was.isRight() ? 1 : 0)
+                    - (in.isForward() && !was.isForward() || in.isLeft() && !was.isLeft() ? 1 : 0);
+            if (move != 0) {
+                choice = Math.floorMod(choice + move, ENTRIES.size());
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.6f);
+                drawMenu(plugin, Bukkit.getCurrentTick() - stateTick);
+                send(p.getWorld());
+            }
             if (in.isJump() && !was.isJump()) startGame(plugin, p);
             return;
         }
-        if (state != State.PLAYING && state != State.COUNTDOWN || snake == null) return;
+        if (state != State.PLAYING && state != State.COUNTDOWN || game == null) return;
         // Sneak during a game: the first press only asks; a second within 3 seconds stands up. (Counted here, by key
         // presses: the game tries to get a sneaking player off every tick while the key is held.)
         if (in.isSneak() && !was.isSneak()) {
             int now = Bukkit.getCurrentTick();
             if (now - standAsked > 60) {
                 standAsked = now;
-                p.sendActionBar(plugin.lang().get(p, "snake.stand"));
+                p.sendActionBar(plugin.lang().get(p, "retro.stand"));
             } else {
                 standConfirmed = true;
             }
         }
-        boolean turned = in.isForward() && !was.isForward() || in.isBackward() && !was.isBackward()
-                || in.isLeft() && !was.isLeft() || in.isRight() && !was.isRight();
-        if (in.isForward() && !was.isForward()) snake.turn(Snake.Dir.UP);
-        if (in.isBackward() && !was.isBackward()) snake.turn(Snake.Dir.DOWN);
-        if (in.isLeft() && !was.isLeft()) snake.turn(Snake.Dir.LEFT);
-        if (in.isRight() && !was.isRight()) snake.turn(Snake.Dir.RIGHT);
-        // A turn shows at once: if the snake is at least half way to its next step, it steps now. (Only half way, so
-        // tapping keys can't make it run much faster than its pace.)
-        int now = Bukkit.getCurrentTick();
-        if (turned && state == State.PLAYING && now - lastStep >= snake.ticksPerStep() / 2) nextStep = now;
+        if (state != State.PLAYING) return;
+        if (in.isForward() && !was.isForward()) game.press(ScreenGame.Key.UP);
+        if (in.isBackward() && !was.isBackward()) game.press(ScreenGame.Key.DOWN);
+        if (in.isLeft() && !was.isLeft()) game.press(ScreenGame.Key.LEFT);
+        if (in.isRight() && !was.isRight()) game.press(ScreenGame.Key.RIGHT);
+        if (in.isJump() && !was.isJump()) game.press(ScreenGame.Key.ACTION);
     }
 
     /**
@@ -516,9 +462,10 @@ final class RetroMachine extends Machine {
     /** The game over: tickets given; the player stays seated, and sees the result a moment. */
     private void endGame(LuckyArcadePlugin plugin) {
         if (player == null || state != State.PLAYING && state != State.COUNTDOWN) return;
-        int score = snake == null ? 0 : snake.score();
-        long tickets = Tickets.forScore(score, plugin.settings().snake().ticketsPerPoint());
-        plugin.finish(Bukkit.getOfflinePlayer(player), GAME, score, tickets);
+        int score = game == null ? 0 : game.score();
+        String id = chosen().id();
+        long tickets = Tickets.forScore(score, plugin.settings().video(id).ticketsPerPoint());
+        plugin.finish(Bukkit.getOfflinePlayer(player), id, score, tickets);
         state = State.OVER;
         stateTick = Bukkit.getCurrentTick();
         if (spawned()) {
@@ -533,8 +480,8 @@ final class RetroMachine extends Machine {
         UUID who = player;
         player = null;
         state = State.IDLE;
-        snake = null;
-        nextStep = 0;
+        game = null;
+        keys = null;
         Player p = who == null ? null : Bukkit.getPlayer(who);
         if (p != null && seat != null && seat.getPassengers().contains(p)) seat.removePassenger(p);
         showIdle(plugin);

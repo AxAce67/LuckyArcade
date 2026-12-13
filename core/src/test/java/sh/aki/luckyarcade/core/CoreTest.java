@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import sh.aki.luckyarcade.core.screen.Snake;
 
 class CoreTest {
     @Test

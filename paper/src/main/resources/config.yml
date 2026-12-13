@@ -54,8 +54,25 @@ games:
     seconds: 40
     # Tickets for each point. A basket is 2 points. The hoop slides all the time, faster and faster; in the last 15 seconds a basket is 3.
     tickets-per-point: 1
-  # The video game cabinet (/arcade place retro), playing Snake.
+  # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100
     # Tickets for each point. A food is 1 point, a golden one 3.
     tickets-per-point: 1
+  # Number merging: two equal tiles join into one of twice the number, which is added to the score (3 minutes).
+  merge:
+    price: 100
+    # Scores run into the thousands, so a point is worth little.
+    tickets-per-point: 0.01
+  # Bricks: a brick is 1 to 6 points by its row (higher rows more). Three balls.
+  bricks:
+    price: 100
+    tickets-per-point: 0.25
+  # Falling blocks: 1, 3, 5 or 8 points for 1 to 4 rows cleared at once, times the level.
+  blocks:
+    price: 100
+    tickets-per-point: 1
+  # Dodge: a point for every second, 5 for a star.
+  dodge:
+    price: 100
+    tickets-per-point: 0.5

@@ -1,4 +1,4 @@
-package sh.aki.luckyarcade.core;
+package sh.aki.luckyarcade.core.screen;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

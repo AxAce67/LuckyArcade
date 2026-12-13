@@ -1,10 +1,12 @@
 package sh.aki.luckyarcade.paper;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
-record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Snake snake) {
+record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -15,7 +17,15 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     record Basket(long price, int seconds, double ticketsPerPoint) {}
 
-    record Snake(long price, double ticketsPerPoint) {}
+    /** A game on the video game cabinet. */
+    record Video(long price, double ticketsPerPoint) {}
+
+    /** The cabinet's games, and how many tickets a point is worth at first in each (their scores run very differently). */
+    static final Map<String, Double> VIDEO_GAMES = Map.of("snake", 1.0, "merge", 0.01, "bricks", 0.25, "blocks", 1.0, "dodge", 0.5);
+
+    Video video(String game) {
+        return video.getOrDefault(game, new Video(100, 1));
+    }
 
     static Settings read(FileConfiguration c) {
         PackSettings pack = new PackSettings(
@@ -35,9 +45,12 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         Shooting shooting = new Shooting(price(g, 100), seconds(g, 30), Math.max(1, Math.min(99, g.getInt("shots", 15))), perPoint(g));
         g = section(c, "games.basket");
         Basket basket = new Basket(price(g, 100), seconds(g, 40), perPoint(g));
-        g = section(c, "games.snake");
-        Snake snake = new Snake(price(g, 100), perPoint(g));
-        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, snake);
+        Map<String, Video> video = new LinkedHashMap<>();
+        for (var e : VIDEO_GAMES.entrySet()) {
+            g = section(c, "games." + e.getKey());
+            video.put(e.getKey(), new Video(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", e.getValue()))));
+        }
+        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video));
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {
