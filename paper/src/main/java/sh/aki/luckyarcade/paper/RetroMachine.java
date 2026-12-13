@@ -46,7 +46,8 @@ final class RetroMachine extends Machine {
     private static final int TOP = 8;
     private static final int COUNTDOWN = 60;
 
-    private enum State { IDLE, COUNTDOWN, PLAYING, OVER }
+    /** IDLE: nobody on the stool, the demo runs. SEATED: someone sits, the title waits for them to start. */
+    private enum State { IDLE, SEATED, COUNTDOWN, PLAYING, OVER }
 
     private final Screen screen = new Screen();
     private MapView view;
@@ -101,6 +102,8 @@ final class RetroMachine extends Machine {
         });
         parts.add(seat);
         for (float cx : new float[] {-0.3f, 0.3f}) clickable(plugin, at(w, cx, 0, 0.75f), 0.6f, 1.0f);
+        // The stool can be clicked to sit down, too.
+        clickable(plugin, at(w, 0, 0, STOOL_Z), 0.5f, 0.85f);
         sign = text(plugin, at(w, 0, 2.29f, 0.59f), 0.45f);
         sign.setBillboard(Display.Billboard.FIXED);
         sign.setTransformation(item(new Vector3f(), 0.45f));
@@ -189,6 +192,12 @@ final class RetroMachine extends Machine {
         World w = sign.getWorld();
         int now = Bukkit.getCurrentTick();
         if (now % 20 == 0) watched = !w.getNearbyPlayers(base(w), 24).isEmpty();
+        if (state != State.IDLE && !seated()) {
+            // Off the stool some other way (teleported, the seat gone): end any game and go back to the demo.
+            if (state == State.COUNTDOWN || state == State.PLAYING) endGame(plugin);
+            leave(plugin);
+            return;
+        }
         switch (state) {
             case IDLE -> {
                 if (!watched) return;
@@ -202,11 +211,13 @@ final class RetroMachine extends Machine {
                     send(w);
                 }
             }
-            case COUNTDOWN -> {
-                if (!seated()) {
-                    end(plugin);
-                    return;
+            case SEATED -> {
+                if ((now - stateTick) % 10 == 0) {
+                    drawReady(plugin, now - stateTick);
+                    send(w);
                 }
+            }
+            case COUNTDOWN -> {
                 int left = COUNTDOWN - (now - stateTick);
                 if (left <= 0) {
                     state = State.PLAYING;
@@ -221,10 +232,6 @@ final class RetroMachine extends Machine {
                 }
             }
             case PLAYING -> {
-                if (!seated()) {
-                    end(plugin);
-                    return;
-                }
                 if (now < nextStep) return;
                 int points = snake.step();
                 lastStep = now;
@@ -235,17 +242,17 @@ final class RetroMachine extends Machine {
                 }
                 drawBoard(plugin);
                 if (!snake.alive()) {
-                    state = State.OVER;
-                    stateTick = now;
                     screen.box(14, 46, 100, 36, Screen.BLACK);
                     screen.big("GAME OVER", 64, 52, 1, Screen.PINK);
                     screen.big(String.valueOf(snake.score()), 64, 66, 1, Screen.YELLOW);
                     w.playSound(base(w), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
-                    later(plugin, () -> end(plugin), 50);
+                    endGame(plugin);
                 }
                 send(w);
             }
             case OVER -> {
+                // The result stays a moment, then the title again, still sitting, ready for another go.
+                if (now - stateTick >= 50) seatedAgain(plugin);
             }
         }
     }
@@ -295,6 +302,28 @@ final class RetroMachine extends Machine {
         if ((now / 10) % 2 == 0) screen.big("PRESS START", 64, 70, 1, Screen.WHITE);
     }
 
+    /** The title while someone sits: the best three, and how to start (blinking). */
+    private void drawReady(LuckyArcadePlugin plugin, int t) {
+        screen.clear(Screen.BG);
+        screen.box(0, 0, 128, 3, Screen.GREEN);
+        screen.box(0, 125, 128, 3, Screen.GREEN);
+        screen.big("SNAKE", 64, 10, 3, Screen.GREEN);
+        screen.big("BEST", 64, 42, 1, Screen.YELLOW);
+        var top = plugin.book().top(GAME, true, 3);
+        for (int i = 0; i < 3; i++) {
+            String line = i < top.size() ? (i + 1) + ". " + top.get(i).name() + "  " + top.get(i).score() : (i + 1) + ". ---";
+            screen.big(line, 64, 54 + i * 11, 1, i == 0 ? Screen.WHITE : Screen.GREEN2);
+        }
+        if ((t / 10) % 2 == 0) screen.big("PRESS SPACE", 64, 98, 1, Screen.PINK);
+        screen.big(plainPrice(plugin), 64, 110, 1, Screen.WHITE);
+    }
+
+    /** The price for the screen (its font has no yen sign or Japanese): digits only. */
+    private static String plainPrice(LuckyArcadePlugin plugin) {
+        long price = plugin.settings().snake().price();
+        return price <= 0 ? "FREE PLAY" : "1 PLAY " + price;
+    }
+
     /** A cell of the grid, round-cornered: food is a dot with a highlight. */
     private void cell(int c, java.awt.Color colour, boolean round) {
         int x = (c % COLS) * CELL, y = TOP + (c / COLS) * CELL;
@@ -314,7 +343,7 @@ final class RetroMachine extends Machine {
 
     @Override
     void use(LuckyArcadePlugin plugin, Player p, Entity part) {
-        start(plugin, p);
+        click(plugin, p);
     }
 
     @Override
@@ -322,40 +351,69 @@ final class RetroMachine extends Machine {
 
     @Override
     void clickBlock(LuckyArcadePlugin plugin, Player p) {
-        start(plugin, p);
+        click(plugin, p);
     }
 
-    private void start(LuckyArcadePlugin plugin, Player p) {
-        if (state != State.IDLE) {
-            if (!p.getUniqueId().equals(player) && player != null) plugin.lang().send(p, "busy", Lang.tag("name", playerName));
-            return;
+    /** A right-click on the cabinet or the stool: sit down; once sitting, start a game. */
+    private void click(LuckyArcadePlugin plugin, Player p) {
+        if (player == null) {
+            sit(plugin, p);
+        } else if (p.getUniqueId().equals(player)) {
+            if (state == State.SEATED) startGame(plugin, p);
+        } else {
+            plugin.lang().send(p, "busy", Lang.tag("name", playerName));
         }
+    }
+
+    private void sit(LuckyArcadePlugin plugin, Player p) {
         Machine other = plugin.machines().playedBy(p);
         if (other != null && other != this) {
             plugin.lang().send(p, "already-playing");
             return;
         }
         if (p.isInsideVehicle() || seat == null || !seat.isValid()) return;
-        if (!plugin.charge(p, plugin.settings().snake().price())) return;
         World w = p.getWorld();
         player = p.getUniqueId();
         playerName = p.getName();
-        snake = new Snake(COLS, ROWS, ThreadLocalRandom.current());
-        state = State.COUNTDOWN;
-        stateTick = Bukkit.getCurrentTick();
         // Sit down facing the screen.
         Location s = seat.getLocation().clone();
         s.setYaw(yawTowardsScreen(w));
         s.setPitch(10);
         p.teleport(s);
         seat.addPassenger(p);
+        seatedAgain(plugin);
+    }
+
+    /** Sitting and not playing: the title screen, and how to start. */
+    private void seatedAgain(LuckyArcadePlugin plugin) {
+        Player p = player == null ? null : Bukkit.getPlayer(player);
+        if (p == null) return;
+        state = State.SEATED;
+        stateTick = Bukkit.getCurrentTick();
+        snake = null;
+        plugin.lang().send(p, "snake.seated", Lang.tag("price", plugin.format(plugin.settings().snake().price())));
+        sign.text(MiniText.of(sign(plugin, "sign.retro.seated", "game", sign(plugin, "game.snake"), "name", MiniText.escape(playerName))));
+    }
+
+    private void startGame(LuckyArcadePlugin plugin, Player p) {
+        if (state != State.SEATED) return;
+        if (!plugin.charge(p, plugin.settings().snake().price())) return;
+        snake = new Snake(COLS, ROWS, ThreadLocalRandom.current());
+        state = State.COUNTDOWN;
+        stateTick = Bukkit.getCurrentTick();
+        standAsked = -1000;
         plugin.lang().send(p, "snake.start");
         sign.text(MiniText.of(sign(plugin, "sign.retro.playing", "game", sign(plugin, "game.snake"), "name", MiniText.escape(playerName))));
     }
 
-    /** A movement key went down: turn the snake. */
-    void input(Player p, org.bukkit.Input in, org.bukkit.Input was) {
-        if (state != State.PLAYING && state != State.COUNTDOWN || !p.getUniqueId().equals(player) || snake == null) return;
+    /** A movement key went down: turn the snake. Space, while sitting at the title, starts a game. */
+    void input(LuckyArcadePlugin plugin, Player p, org.bukkit.Input in, org.bukkit.Input was) {
+        if (!p.getUniqueId().equals(player)) return;
+        if (state == State.SEATED) {
+            if (in.isJump() && !was.isJump()) startGame(plugin, p);
+            return;
+        }
+        if (state != State.PLAYING && state != State.COUNTDOWN || snake == null) return;
         boolean turned = in.isForward() && !was.isForward() || in.isBackward() && !was.isBackward()
                 || in.isLeft() && !was.isLeft() || in.isRight() && !was.isRight();
         if (in.isForward() && !was.isForward()) snake.turn(Snake.Dir.UP);
@@ -369,8 +427,8 @@ final class RetroMachine extends Machine {
     }
 
     /**
-     * The player sneaked to get off the stool. The first time it doesn't count (sneaking by mistake would end the game);
-     * a second sneak within 3 seconds does. Returns whether to let them off.
+     * The player sneaked to get off the stool. During a game the first time doesn't count (sneaking by mistake would end
+     * it); a second sneak within 3 seconds does. Returns whether to let them off.
      */
     boolean standUp(LuckyArcadePlugin plugin, Player p) {
         if (!p.getUniqueId().equals(player) || state != State.PLAYING && state != State.COUNTDOWN) return true;
@@ -383,43 +441,50 @@ final class RetroMachine extends Machine {
         return true;
     }
 
-    /** The player got off the stool (sneaked): the game ends with what they have. */
+    /** The player got off the stool: any game ends with what they have, and the screen goes back to the demo. */
     void stoodUp(LuckyArcadePlugin plugin, Player p) {
-        if (p.getUniqueId().equals(player) && (state == State.PLAYING || state == State.COUNTDOWN)) end(plugin);
+        if (!p.getUniqueId().equals(player)) return;
+        if (state == State.PLAYING || state == State.COUNTDOWN) endGame(plugin);
+        leave(plugin);
     }
 
-    private void end(LuckyArcadePlugin plugin) {
-        if (player == null) return;
+    /** The game over: tickets given; the player stays seated, and sees the result a moment. */
+    private void endGame(LuckyArcadePlugin plugin) {
+        if (player == null || state != State.PLAYING && state != State.COUNTDOWN) return;
         int score = snake == null ? 0 : snake.score();
         long tickets = Tickets.forScore(score, plugin.settings().snake().ticketsPerPoint());
-        UUID who = player;
-        player = null;
-        plugin.finish(Bukkit.getOfflinePlayer(who), GAME, score, tickets);
-        Player p = Bukkit.getPlayer(who);
-        if (p != null && seat != null && seat.getPassengers().contains(p)) seat.removePassenger(p);
+        plugin.finish(Bukkit.getOfflinePlayer(player), GAME, score, tickets);
         state = State.OVER;
+        stateTick = Bukkit.getCurrentTick();
         if (spawned()) {
             sign.text(MiniText.of(sign(plugin, "sign.retro.over", "score", score, "tickets", tickets)));
             World w = sign.getWorld();
             w.playSound(base(w), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.2f);
         }
-        later(plugin, () -> {
-            if (state == State.OVER && player == null) {
-                state = State.IDLE;
-                snake = null;
-                showIdle(plugin);
-            }
-        }, 60);
+    }
+
+    /** Nobody on the stool any more: the demo again. */
+    private void leave(LuckyArcadePlugin plugin) {
+        UUID who = player;
+        player = null;
+        state = State.IDLE;
+        snake = null;
+        nextStep = 0;
+        Player p = who == null ? null : Bukkit.getPlayer(who);
+        if (p != null && seat != null && seat.getPassengers().contains(p)) seat.removePassenger(p);
+        showIdle(plugin);
     }
 
     @Override
     void finish(LuckyArcadePlugin plugin) {
-        end(plugin);
+        if (player == null) return;
+        endGame(plugin);
+        leave(plugin);
     }
 
     @Override
     void quit(LuckyArcadePlugin plugin, Player p) {
-        if (p.getUniqueId().equals(player)) end(plugin);
+        if (p.getUniqueId().equals(player)) finish(plugin);
     }
 
     @Override

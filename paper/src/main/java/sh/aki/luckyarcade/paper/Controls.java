@@ -32,7 +32,7 @@ final class Controls implements Listener {
     @EventHandler
     public void onInput(org.bukkit.event.player.PlayerInputEvent e) {
         if (plugin.machines().playedBy(e.getPlayer()) instanceof RetroMachine retro) {
-            retro.input(e.getPlayer(), e.getInput(), e.getPlayer().getCurrentInput());
+            retro.input(plugin, e.getPlayer(), e.getInput(), e.getPlayer().getCurrentInput());
         }
     }
 
