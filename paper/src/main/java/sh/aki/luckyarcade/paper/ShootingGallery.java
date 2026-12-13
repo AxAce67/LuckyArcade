@@ -113,7 +113,7 @@ final class ShootingGallery extends Machine {
         model(plugin, at, "shooting_booth", new Vector3f(0, 1.5f, -1.2f), 2, new Quaternionf());
         // Two cork guns lying on the counter, pointing in.
         for (float gx : new float[] {-0.7f, 0.7f}) {
-            model(plugin, at, "shooting_gun", new Vector3f(gx, COUNTER_TOP + 0.03f, COUNTER_Z), 1,
+            model(plugin, at, "shooting_gun", new Vector3f(gx, COUNTER_TOP + 0.07f, COUNTER_Z), 1,
                     new Quaternionf().rotationY(gx < 0 ? 0.25f : -0.25f));
         }
         // Without the pack: blocks.
@@ -252,6 +252,18 @@ final class ShootingGallery extends Machine {
             return;
         }
         start(plugin, p);
+    }
+
+    @Override
+    void clickBlock(LuckyArcadePlugin plugin, Player p) {
+        // While playing, any right-click is a shot; otherwise one on the counter (the barrier on top of it) pays.
+        if (state == State.PLAYING && p.getUniqueId().equals(player)) {
+            shoot(plugin, p);
+            return;
+        }
+        double[][] eye = eyeInFrame(p);
+        double along = Aim.hit(eye[0], eye[1], new double[] {0, COUNTER_TOP / 2, COUNTER_Z}, new double[] {1.65, COUNTER_TOP / 2 + 0.05, 0.3});
+        if (along >= 0 && along < 5) start(plugin, p);
     }
 
     @Override

@@ -182,20 +182,54 @@ def booth():
     m.save("shooting_booth")
 
 
+def grain(base, seed):
+    """Varnished wood: long dark lines of grain on a warm base, lighter towards the top."""
+    img = Image.new("RGBA", (32, 32))
+    rnd = random.Random(seed)
+    for y in range(32):
+        light = 1.12 - y / 31 * 0.25
+        for x in range(32):
+            img.putpixel((x, y), tuple(max(0, min(255, int(c * light) + rnd.randint(-4, 4))) for c in base) + (255,))
+    d = ImageDraw.Draw(img)
+    for _ in range(9):
+        y = rnd.randint(0, 31)
+        d.line([(0, y), (31, y + rnd.randint(-2, 2))], fill=tuple(int(c * 0.72) for c in base) + (255,))
+    return img
+
+
 def gun():
-    """A cork gun lying on the counter, pointing back (-z): a wooden stock and a dark barrel."""
+    """A cork gun lying on the counter, its muzzle pointing back (-z): a varnished stock with a shaped butt, a blued
+    barrel with brass bands, a trigger in its guard, a sight, and a cork pushed in the muzzle."""
     m = Model(16)
-    stock = m.t("stock", tex("shooting_stock", gloss((170, 110, 60), 16, 3)))
-    barrel = m.t("barrel", tex("shooting_barrel", gloss((50, 50, 58), 16, 4)))
-    m.box(-0.04, 0, 0, 0.04, 0.07, 0.28, stock)
-    m.box(-0.025, 0.02, -0.32, 0.025, 0.065, 0, barrel)
-    m.box(-0.02, -0.06, 0.04, 0.02, 0.0, 0.08, stock)  # the grip
+    wood = m.t("wood", tex("shooting_gun_wood", grain((168, 96, 48), 7)))
+    steel = m.t("steel", tex("shooting_gun_steel", gloss((52, 56, 70), 16, 4)))
+    brass = m.t("brass", tex("shooting_gun_brass", gloss((214, 170, 70), 16, 8)))
+    corkt = m.t("cork", tex("shooting_cork", gloss((214, 170, 110), 16, 5)))
+    dark = m.t("dark", tex("shooting_gun_dark", solid((30, 24, 20), 16, 2)))
+    # The stock: butt (dropping a little), its plate, the narrow wrist, and the forend under the barrel.
+    m.box(-0.035, -0.07, 0.19, 0.035, 0.045, 0.32, wood)
+    m.box(-0.036, -0.071, 0.32, 0.036, 0.046, 0.33, dark)
+    m.box(-0.026, -0.035, 0.08, 0.026, 0.04, 0.19, wood)
+    m.box(-0.028, -0.02, -0.24, 0.028, 0.03, -0.03, wood)
+    # The action, and the barrel with its bands, muzzle ring, sight and the cork.
+    m.box(-0.031, -0.02, -0.04, 0.031, 0.055, 0.085, steel)
+    m.box(-0.018, 0.03, -0.37, 0.018, 0.064, -0.04, steel)
+    for z in (-0.2, -0.3):
+        m.box(-0.022, 0.026, z, 0.022, 0.068, z + 0.014, brass)
+    m.box(-0.023, 0.025, -0.385, 0.023, 0.069, -0.367, brass)
+    m.box(-0.004, 0.064, -0.36, 0.004, 0.08, -0.35, brass)
+    m.box(-0.006, 0.055, 0.05, 0.006, 0.07, 0.07, steel)  # the rear sight
+    m.box(-0.012, 0.035, -0.4, 0.012, 0.059, -0.385, corkt)
+    # The trigger guard (a loop under the action) and the trigger in it.
+    m.box(-0.008, -0.06, 0.0, 0.008, -0.05, 0.09, brass)
+    m.box(-0.008, -0.06, -0.005, 0.008, -0.02, 0.005, brass)
+    m.box(-0.004, -0.045, 0.035, 0.004, -0.02, 0.045, steel)
     m.save("shooting_gun")
 
 
 def cork():
     m = Model(16)
-    c = m.t("cork", tex("shooting_cork", gloss((214, 170, 110), 16, 5)))
+    c = m.t("cork", "luckyarcade:item/shooting_cork")
     m.box(-0.025, -0.025, -0.035, 0.025, 0.025, 0.035, c)
     m.save("shooting_cork")
 
