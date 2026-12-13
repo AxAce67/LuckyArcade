@@ -190,7 +190,7 @@ def booth():
         top = y - s / 2 - STICK
         m.box(-HALF + 0.05, top - 0.05, LANE_Z - 0.1, HALF - 0.05, top, LANE_Z + 0.12, wood)
         m.box(-HALF + 0.05, top, LANE_Z - 0.02, HALF - 0.05, top + 0.02, LANE_Z + 0.02, steel)
-    # Along each side wall: two shelves of plush bears (in front of and behind the targets' lane), and a string
+    # Along each side wall: two shelves of plush bears in front of the targets' lane, and a string
     # of bulbs under the roof.
     shelf = t("shelf", tex("shooting_shelf", planks(1, 1, 9, (196, 140, 86))[0]))
     bulb_y = t("bulb_y", tex("shooting_bulb_yellow", solid(YELLOW, 16, 4)))
@@ -201,7 +201,7 @@ def booth():
     for side in (-1, 1):
         wall = side * (HALF - 0.05)
         inner = wall - side * 0.18
-        for z0, z1 in ((-0.1 - 1.2, -0.1), (BACK + 0.15, BACK + 0.75)):
+        for z0, z1 in ((-1.4, -0.1),):
             for y in (1.45, 2.1):
                 x0, x1 = sorted((wall, inner))
                 m.box(x0, y - 0.03, z0, x1, y, z1, shelf)
