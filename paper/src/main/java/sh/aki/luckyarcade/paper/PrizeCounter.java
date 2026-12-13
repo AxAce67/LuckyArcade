@@ -97,10 +97,8 @@ final class PrizeCounter extends Machine {
 
     @Override
     void clickBlock(LuckyArcadePlugin plugin, Player p) {
-        // A click on the desk from above lands on the barrier in it.
-        double[][] eye = eyeInFrame(p);
-        double along = sh.aki.luckyarcade.core.Aim.hit(eye[0], eye[1], new double[] {0, 0.7, DESK_Z}, new double[] {1.35, 0.75, 0.33});
-        if (along >= 0 && along < 5) new PrizeMenu(plugin, p).open();
+        // Anywhere on the counter: the desk, the case, the shelves, the wall.
+        new PrizeMenu(plugin, p).open();
     }
 
     @Override
