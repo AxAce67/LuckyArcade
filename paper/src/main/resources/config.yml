@@ -70,6 +70,13 @@ games:
   punch:
     price: 100
     tickets-per-point: 0.02
+  # Hammer (/arcade place hammer): three swings, up to 100 points each (100 rings the bell). Click when the running
+  # light is in the green zone; the zone gets narrower each swing.
+  hammer:
+    price: 100
+    tickets-per-point: 0.1
+    # More tickets for each ring of the bell.
+    bell-tickets: 10
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

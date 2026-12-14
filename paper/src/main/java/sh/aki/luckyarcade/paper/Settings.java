@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
-        Stacker stacker, Simple punch) {
+        Stacker stacker, Simple punch, Hammer hammer) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -26,6 +26,9 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     /** A machine with just a price and tickets for each point. */
     record Simple(long price, double ticketsPerPoint) {}
+
+    /** The hammer game: tickets for each point, and more for each ring of the bell. */
+    record Hammer(long price, double ticketsPerPoint, long bellTickets) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -67,7 +70,11 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         g = section(c, "games.punch");
         Simple punch = new Simple(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.02)));
         return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
-                stacker, punch);
+                stacker, punch, hammer(section(c, "games.hammer")));
+    }
+
+    private static Hammer hammer(ConfigurationSection g) {
+        return new Hammer(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.1)), Math.max(0, g.getLong("bell-tickets", 10)));
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {

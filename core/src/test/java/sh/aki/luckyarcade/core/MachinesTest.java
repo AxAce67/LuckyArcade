@@ -71,4 +71,17 @@ class MachinesTest {
         assertEquals(Power.MAX, Power.score(1, true, true, 1));
         assertTrue(Power.score(0.8, true, false, 0) > Power.score(0.8, false, true, 0));
     }
+
+    @Test
+    void strikeMarkerBouncesAndTheZoneRingsTheBell() {
+        assertEquals(0, Strike.marker(0, 1), 1e-9);
+        assertEquals(Strike.CELLS - 1, Strike.marker(Strike.CELLS - 1, 1), 1e-9);
+        assertEquals(Strike.CELLS - 3, Strike.marker(Strike.CELLS + 1, 1), 1e-9);
+        assertEquals(1, Strike.power(7.4, 7, 1), 1e-9);
+        assertTrue(Strike.power(9, 7, 1) < 0.92);
+        assertEquals(0.1, Strike.power(0, 14, 1), 1e-9);
+        assertEquals(100, Strike.points(1, false));
+        assertTrue(Strike.points(0.95, true) < 100);
+        assertTrue(Strike.points(0.7, true) > Strike.points(0.7, false));
+    }
 }
