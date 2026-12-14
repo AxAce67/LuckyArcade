@@ -89,7 +89,7 @@ games:
       rainbow: {weight: 1, tickets: 500}
   # Medal pusher (/arcade place pusher): drop medals onto the table; the ones pushed over the front edge are won and
   # can be played again. A medal dropped into the sliding pocket spins the slot. Sneak and right-click to stop: the
-  # medals won are changed for tickets (the ones bought are only for playing). The score is the medals won.
+  # medals won are changed for tickets (the ones bought are only for playing). The score is the medals kept to the end.
   # The table is kept between players and restarts.
   pusher:
     price: 100

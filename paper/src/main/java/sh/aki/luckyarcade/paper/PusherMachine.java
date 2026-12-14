@@ -93,7 +93,7 @@ final class PusherMachine extends Machine {
     private String playerName;
     /** Medals in hand: those bought (only for playing) and those won (played again, or changed for tickets). */
     private int bought, banked;
-    private int won, lastDrop, tickNo, quietSince;
+    private int lastDrop, tickNo, quietSince;
     private float aimX, launcherX = Float.NaN;
     /** The slot: spins waiting, the one going (null when none) and how far along it is. */
     private int stock, spinAt;
@@ -311,7 +311,6 @@ final class PusherMachine extends Machine {
         playerName = p.getName();
         bought = s.medals();
         banked = 0;
-        won = 0;
         stock = 0;
         spin = null;
         falling = 0;
@@ -342,8 +341,11 @@ final class PusherMachine extends Machine {
     }
 
     private void drop(LuckyArcadePlugin plugin, Player p) {
-        if (bought > 0) bought--;
-        else banked--;
+        if (bought > 0) {
+            bought--;
+            // The last bought medal: from here on the ones won are played, and fewer are left to change for tickets.
+            if (bought == 0 && banked > 0) p.sendMessage(plugin.lang().get(p, "pusher.usingwon"));
+        } else banked--;
         lastDrop = tickNo;
         quietSince = tickNo;
         float x = Float.isNaN(launcherX) ? aimX : launcherX;
@@ -603,7 +605,6 @@ final class PusherMachine extends Machine {
         }
         if (lost) w.playSound(at(w, -0.7f, FIELD_Y, 0), Sound.BLOCK_CHAIN_BREAK, 0.4f, 0.8f);
         if (got > 0 && state == State.PLAYING) {
-            won += got;
             banked += got;
             quietSince = tickNo;
             showSign(plugin);
@@ -618,7 +619,8 @@ final class PusherMachine extends Machine {
         if (state != State.PLAYING) return;
         state = State.IDLE;
         long tickets = Math.round(banked * plugin.settings().pusher().ticketsPerMedal());
-        plugin.finish(Bukkit.getOfflinePlayer(player), GAME, won, tickets);
+        // The score is the medals kept to the end (the ones changed for tickets), not all ever won.
+        plugin.finish(Bukkit.getOfflinePlayer(player), GAME, banked, tickets);
         int kept = banked;
         player = null;
         bought = banked = 0;
