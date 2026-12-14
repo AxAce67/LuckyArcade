@@ -6,7 +6,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
-record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video) {
+record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
+        Stacker stacker) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -16,6 +17,12 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     record Shooting(long price, int seconds, int shots, double ticketsPerPoint) {}
 
     record Basket(long price, int seconds, double ticketsPerPoint) {}
+
+    /**
+     * The stacking game: tickets for each row stacked, a prize at the minor-prize row (if taken there) and one for the
+     * top.
+     */
+    record Stacker(long price, double ticketsPerRow, int minorRow, long minorTickets, long majorTickets) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -50,7 +57,12 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
             g = section(c, "games." + e.getKey());
             video.put(e.getKey(), new Video(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", e.getValue()))));
         }
-        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video));
+        g = section(c, "games.stacker");
+        Stacker stacker = new Stacker(price(g, 100), Math.max(0, g.getDouble("tickets-per-row", 1)),
+                Math.max(0, Math.min(sh.aki.luckyarcade.core.Stacker.ROWS - 1, g.getInt("minor-row", 11))),
+                Math.max(0, g.getLong("minor-tickets", 30)), Math.max(0, g.getLong("major-tickets", 200)));
+        return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
+                stacker);
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {

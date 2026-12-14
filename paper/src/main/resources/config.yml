@@ -54,6 +54,17 @@ games:
     seconds: 40
     # Tickets for each point. A basket is 2 points. The hoop slides all the time, faster and faster; in the last 15 seconds a basket is 3.
     tickets-per-point: 1
+  # Stacking (/arcade place stacker): stop the sliding row over the one below; what overhangs falls away.
+  stacker:
+    price: 100
+    # Tickets for each row stacked, win or lose.
+    tickets-per-row: 1
+    # The minor-prize row (counted from the bottom, 1 to 14; 0 for none). There the player takes the minor prize or
+    # goes on for the top; going on and missing loses the minor prize.
+    minor-row: 11
+    minor-tickets: 30
+    # For all 15 rows.
+    major-tickets: 200
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

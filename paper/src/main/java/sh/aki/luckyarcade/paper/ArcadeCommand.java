@@ -15,7 +15,7 @@ import sh.aki.luckyarcade.core.Scores;
 
 /** /arcade and its sub-commands: the menu, tickets, prizes, high scores, odds, and the admins' tools. */
 final class ArcadeCommand implements TabExecutor {
-    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
+    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, StackerMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
     private final LuckyArcadePlugin plugin;
 
     ArcadeCommand(LuckyArcadePlugin plugin) {
@@ -147,6 +147,9 @@ final class ArcadeCommand implements TabExecutor {
                 Lang.tag("seconds", s.shooting().seconds()), Lang.tag("per", trim(s.shooting().ticketsPerPoint())));
         lang.send(sender, "odds.basket.line", Lang.tag("price", plugin.format(s.basket().price())), Lang.tag("seconds", s.basket().seconds()),
                 Lang.tag("per", trim(s.basket().ticketsPerPoint())));
+        lang.send(sender, "odds.stacker.line", Lang.tag("price", plugin.format(s.stacker().price())),
+                Lang.tag("per", trim(s.stacker().ticketsPerRow())), Lang.tag("minor-row", s.stacker().minorRow()),
+                Lang.tag("minor", s.stacker().minorTickets()), Lang.tag("major", s.stacker().majorTickets()));
         for (String g : RetroMachine.GAMES) {
             lang.send(sender, "odds." + g + ".line", Lang.tag("price", plugin.format(s.video(g).price())), Lang.tag("per", trim(s.video(g).ticketsPerPoint())));
         }
