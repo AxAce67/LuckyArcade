@@ -35,6 +35,9 @@ MARQUEE = (1.82, 2.26)
 # On the back wall, bottom to top: the CHANCE lamps, the launcher's rail, the screen (a text display shows on it).
 LAMP_Y = 1.2
 RAIL_Y = 1.33
+# The pocket slides on its own rail, under the launcher (as in PusherMachine.java).
+POCKET_Y = 1.1
+POCKET_Z = -0.72
 SCREEN = (1.42, 1.69)
 TRAY_Y = 0.42
 CAB_Y, CAB_Z = 1.2, -0.35
@@ -118,9 +121,9 @@ def back_art():
     d.rounded_rectangle([px(-FIELD_HALF), py(LAMP_Y + 0.07), px(FIELD_HALF), py(LAMP_Y - 0.07)], radius=8,
                         fill=(30, 20, 10, 255), outline=GOLD + (255,), width=4)
     f = font(int(sx * 0.045))
-    # CHANCE in small gold letters either side of the strip.
+    # The lamps count the spins waiting: SLOT either side of the strip.
     for x0, anchor in ((px(-FIELD_HALF) - 6, "rm"), (px(FIELD_HALF) + 6, "lm")):
-        d.text((x0, py(LAMP_Y)), "CHANCE", font=f, fill=GOLD + (255,), anchor=anchor)
+        d.text((x0, py(LAMP_Y)), "SLOT", font=f, fill=GOLD + (255,), anchor=anchor)
     # The screen: dark glass in a chrome frame.
     d.rounded_rectangle([px(-0.56), py(SCREEN[1]), px(0.56), py(SCREEN[0])], radius=10, fill=(8, 10, 20, 255),
                         outline=(200, 205, 220, 255), width=5)
@@ -236,6 +239,8 @@ def cabinet():
     m.box(-HALF + WALL, FIELD_Y, BACK, HALF - WALL, ROOF[0], PLATE_BACK, navy, faces={"south": (back, back_uv)})
     # The launcher's rail, across the back wall.
     m.box(-FIELD_HALF, RAIL_Y - 0.015, PLATE_BACK, FIELD_HALF, RAIL_Y + 0.015, PLATE_BACK + 0.04, steel)
+    # The pocket's rail: a thin chrome bar from the back wall, across, just under where the pocket rides.
+    m.box(-FIELD_HALF, POCKET_Y - 0.075, PLATE_BACK, FIELD_HALF, POCKET_Y - 0.055, POCKET_Z + 0.02, steel)
     # The glass front, framed; neon up its edges.
     m.box(-HALF + WALL, FIELD_Y + 0.02, GLASS_Z, HALF - WALL, ROOF[0], GLASS_Z + 0.01, gl)
     for x in (-HALF - 0.005, HALF - 0.025):
@@ -284,6 +289,21 @@ def launcher():
     m.save("pusher_launcher")
 
 
+def pocket():
+    """The pocket: a gold cup with a dark mouth and an aqua rim, its middle at the model's centre, riding the rail."""
+    m = Model(16)
+    gold = m.t("gold", tex("pusher_gold", gloss(GOLD, 16, 3)))
+    dark = m.t("dark", tex("pusher_black", solid(BLACK, 16, 2)))
+    aqua = m.t("aqua", tex("pusher_cyan", solid(CYAN, 16, 3)))
+    w, d = 0.08, 0.06
+    m.box(-w, -0.05, -d, w, 0.03, d, gold, faces={"up": dark})
+    for x0, x1, z0, z1 in ((-w - 0.01, w + 0.01, -d - 0.01, -d), (-w - 0.01, w + 0.01, d, d + 0.01),
+                           (-w - 0.01, -w, -d, d), (w, w + 0.01, -d, d)):
+        m.box(x0, 0.02, z0, x1, 0.045, z1, aqua)
+    m.box(-0.02, -0.07, -0.02, 0.02, -0.05, 0.02, gold)
+    m.save("pusher_pocket")
+
+
 def coin_tex():
     img = Image.new("RGBA", (16, 16))
     d = ImageDraw.Draw(img)
@@ -312,6 +332,7 @@ if __name__ == "__main__":
     cabinet()
     plate()
     launcher()
+    pocket()
     for n in range(1, 5):
         pile(n)
     print("pusher models written")

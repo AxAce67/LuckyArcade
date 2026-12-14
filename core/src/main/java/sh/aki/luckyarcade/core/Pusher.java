@@ -75,6 +75,39 @@ public final class Pusher {
         return new Push(won, lost);
     }
 
+    /** The table as text, row by row ("4,3,4,4,3,4;..."), to keep it between restarts. */
+    public String save() {
+        StringBuilder b = new StringBuilder();
+        for (int r = 0; r < ROWS; r++) {
+            if (r > 0) b.append(';');
+            for (int l = 0; l < LANES; l++) {
+                if (l > 0) b.append(',');
+                b.append(coins[r][l]);
+            }
+        }
+        return b.toString();
+    }
+
+    /** A table saved with {@link #save()}; a fresh one if the text is not one. */
+    public static Pusher load(String saved, Random random) {
+        Pusher p = new Pusher(random);
+        if (saved == null) return p;
+        String[] rows = saved.trim().split(";");
+        if (rows.length != ROWS) return p;
+        int[][] c = new int[ROWS][LANES];
+        try {
+            for (int r = 0; r < ROWS; r++) {
+                String[] cells = rows[r].split(",");
+                if (cells.length != LANES) return p;
+                for (int l = 0; l < LANES; l++) c[r][l] = Math.max(0, Math.min(CAP + 2, Integer.parseInt(cells[l].trim())));
+            }
+        } catch (NumberFormatException e) {
+            return p;
+        }
+        for (int r = 0; r < ROWS; r++) System.arraycopy(c[r], 0, p.coins[r], 0, LANES);
+        return p;
+    }
+
     public int coins(int row, int lane) {
         return coins[row][lane];
     }

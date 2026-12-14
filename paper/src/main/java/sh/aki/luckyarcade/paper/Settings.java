@@ -37,8 +37,8 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     /** The capsule machine: its tiers in order, white, blue, purple, gold, rainbow. */
     record Gacha(long price, java.util.List<GachaTier> tiers) {}
 
-    /** The medal pusher: medals for the price, tickets for each medal won, medals in a CHANCE shower. */
-    record Pusher(long price, int medals, double ticketsPerMedal, int shower) {}
+    /** The medal pusher: medals for the price, tickets for each medal won, medals rained by three of a kind and by three sevens. */
+    record Pusher(long price, int medals, double ticketsPerMedal, int shower, int jackpot) {}
 
     /** Air hockey: first to so many goals; tickets for each goal scored and for the win. */
     record Hockey(long price, int goals, double ticketsPerGoal, long winTickets) {}
@@ -103,7 +103,7 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     private static Pusher pusher(ConfigurationSection g) {
         return new Pusher(price(g, 100), Math.max(1, Math.min(100, g.getInt("medals", 10))), Math.max(0, g.getDouble("tickets-per-medal", 4)),
-                Math.max(0, Math.min(30, g.getInt("chance-medals", 6))));
+                Math.max(0, Math.min(30, g.getInt("slot-medals", 6))), Math.max(0, Math.min(100, g.getInt("jackpot-medals", 30))));
     }
 
     private static Hockey hockey(ConfigurationSection g) {

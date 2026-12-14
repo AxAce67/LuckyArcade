@@ -160,4 +160,39 @@ class MachinesTest {
             assertTrue(Math.abs(h.puckX()) <= Hockey.HALF_W);
         }
     }
+
+    @Test
+    void pusherTableIsKeptAsText() {
+        Pusher a = new Pusher(new Random(3));
+        for (int k = 0; k < 7; k++) a.drop(k % Pusher.LANES);
+        Pusher b = Pusher.load(a.save(), new Random(4));
+        assertEquals(a.save(), b.save());
+        assertEquals(a.total(), b.total());
+        // Something else: a fresh table.
+        assertTrue(Pusher.load("nonsense", new Random(1)).total() > 0);
+    }
+
+    @Test
+    void slotShowsWhatItPays() {
+        Random r = new Random(5);
+        int jackpots = 0, triples = 0, n = 20000;
+        for (int k = 0; k < n; k++) {
+            Slot.Spin s = Slot.spin(r);
+            int[] v = s.reels();
+            boolean same = v[0] == v[1] && v[1] == v[2];
+            switch (s.win()) {
+                case JACKPOT -> {
+                    jackpots++;
+                    assertTrue(same && v[0] == Slot.SEVEN);
+                }
+                case TRIPLE -> {
+                    triples++;
+                    assertTrue(same && v[0] != Slot.SEVEN);
+                }
+                case NONE -> assertFalse(same);
+            }
+        }
+        assertEquals(Slot.JACKPOT / 1000.0, jackpots / (double) n, 0.006);
+        assertEquals(Slot.TRIPLE / 1000.0, triples / (double) n, 0.015);
+    }
 }

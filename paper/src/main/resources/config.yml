@@ -87,15 +87,18 @@ games:
       purple: {weight: 13, tickets: 60}
       gold: {weight: 6, tickets: 150}
       rainbow: {weight: 1, tickets: 500}
-  # Medal pusher (/arcade place pusher): drop medals onto the table; the ones pushed over the front edge are won.
-  # The score is the medals won. A full table gives back roughly two medals in three.
+  # Medal pusher (/arcade place pusher): drop medals onto the table; the ones pushed over the front edge are won and
+  # can be played again. A medal dropped into the sliding pocket spins the slot. Sneak and right-click to stop: the
+  # medals won are changed for tickets (the ones bought are only for playing). The score is the medals won.
+  # The table is kept between players and restarts.
   pusher:
     price: 100
     # Medals for the price.
     medals: 10
     tickets-per-medal: 4
-    # Medals that rain down when one is dropped in the lane under the pink CHANCE lamp.
-    chance-medals: 6
+    # Medals that rain down on three of a kind (1 spin in about 7), and on three sevens (1 in 40).
+    slot-medals: 6
+    jackpot-medals: 30
   # Air hockey (/arcade place hockey): a table three blocks long, a player at each end; with no one at the other end
   # the machine plays. Each player pays. The score is the goals scored.
   hockey:

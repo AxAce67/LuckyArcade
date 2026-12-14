@@ -154,7 +154,7 @@ final class ArcadeCommand implements TabExecutor {
         lang.send(sender, "odds.hammer.line", Lang.tag("price", plugin.format(s.hammer().price())), Lang.tag("per", trim(s.hammer().ticketsPerPoint())),
                 Lang.tag("bell", s.hammer().bellTickets()));
         lang.send(sender, "odds.pusher.line", Lang.tag("price", plugin.format(s.pusher().price())), Lang.tag("medals", s.pusher().medals()),
-                Lang.tag("per", trim(s.pusher().ticketsPerMedal())), Lang.tag("shower", s.pusher().shower()));
+                Lang.tag("per", trim(s.pusher().ticketsPerMedal())), Lang.tag("shower", s.pusher().shower()), Lang.tag("jackpot", s.pusher().jackpot()));
         lang.send(sender, "odds.hockey.line", Lang.tag("price", plugin.format(s.hockey().price())), Lang.tag("goals", s.hockey().goals()),
                 Lang.tag("per", trim(s.hockey().ticketsPerGoal())), Lang.tag("win", s.hockey().winTickets()));
         double all = s.gacha().tiers().stream().mapToDouble(Settings.GachaTier::weight).sum();
