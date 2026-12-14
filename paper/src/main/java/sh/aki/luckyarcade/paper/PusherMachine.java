@@ -170,9 +170,10 @@ final class PusherMachine extends Machine {
         press(plugin, p);
     }
 
+    /** A left-click drops a medal but never starts a paid game: one just after a round would start another. */
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        press(plugin, p);
+        if (state == State.PLAYING) press(plugin, p);
     }
 
     @Override

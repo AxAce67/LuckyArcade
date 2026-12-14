@@ -108,10 +108,9 @@ final class GachaMachine extends Machine {
         turn(plugin, p);
     }
 
+    /** Only a right-click pays and turns the handle. */
     @Override
-    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        turn(plugin, p);
-    }
+    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {}
 
     @Override
     void clickBlock(LuckyArcadePlugin plugin, Player p) {

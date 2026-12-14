@@ -134,9 +134,10 @@ final class StackerMachine extends Machine {
         press(plugin, p, part);
     }
 
+    /** A left-click plays (stops the row) but never starts a paid game: one just after a round would start another. */
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        press(plugin, p, part);
+        if (state == State.PLAYING) press(plugin, p, part);
     }
 
     @Override

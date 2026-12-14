@@ -148,10 +148,8 @@ final class PunchMachine extends Machine {
 
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        if (state == State.IDLE) {
-            start(plugin, p);
-            return;
-        }
+        // A left-click never starts a paid game: one just after a round would start another.
+        if (state == State.IDLE) return;
         if (!p.getUniqueId().equals(player)) {
             plugin.lang().send(p, "busy", Lang.tag("name", playerName));
             return;

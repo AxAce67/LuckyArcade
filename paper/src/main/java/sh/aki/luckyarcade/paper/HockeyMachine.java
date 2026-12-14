@@ -130,10 +130,9 @@ final class HockeyMachine extends Machine {
         join(plugin, p);
     }
 
+    /** Only a right-click pays and joins. */
     @Override
-    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        join(plugin, p);
-    }
+    void hit(LuckyArcadePlugin plugin, Player p, Entity part) {}
 
     @Override
     void clickBlock(LuckyArcadePlugin plugin, Player p) {
