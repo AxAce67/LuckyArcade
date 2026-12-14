@@ -204,7 +204,7 @@ final class HammerMachine extends Machine {
         target = r.nextInt(half + 1, Strike.CELLS - half - 1) + (zone % 2 == 0 ? 0.5 : 0);
         zoneFrom = (int) Math.round(target - (zone - 1) / 2);
         zoneTo = zoneFrom + (int) zone - 1;
-        mallet((float) Math.toRadians(105), 6);
+        mallet((float) Math.toRadians(55), 6);
         puck(PUCK_LOW, 8);
         panel.text(MiniText.of(sign(plugin, "sign.hammer.playing", "n", swing + 1, "of", SWINGS, "total", total)));
     }
