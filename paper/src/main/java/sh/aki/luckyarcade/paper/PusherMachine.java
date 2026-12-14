@@ -33,7 +33,9 @@ final class PusherMachine extends Machine {
     static final float HALF = 0.78f, BACK = -1.2f, FRONT = 0.5f;
     static final float FIELD_Y = 0.95f, LANE = 0.2f, ROW_Z = -0.42f, ROW = 0.15f, EDGE_Z = 0.27f;
     static final float PLATE_OUT = -0.4f, PLATE_IN = -0.52f, PLATE_BACK = -0.85f;
-    static final float LAUNCHER_Y = 1.5f, LAUNCHER_Z = -0.78f, LAMP_Y = 1.3f, TRAY_Y = 0.42f;
+    static final float LAUNCHER_Y = 1.3f, LAUNCHER_Z = -0.78f, LAMP_Y = 1.2f, TRAY_Y = 0.42f, SCREEN_Y = 1.555f;
+    /** The most medals shown lying in the tray at once. */
+    private static final int TRAY_SHOWN = 16;
     /** A stroke of the plate, out and back, in ticks. */
     private static final int STROKE = 40;
     private static final int DROP_EVERY = 6;
@@ -49,7 +51,9 @@ final class PusherMachine extends Machine {
     private final Quaternionf[][] spins = new Quaternionf[Pusher.ROWS][Pusher.LANES];
     private Pusher table;
     private ItemDisplay plate, launcher;
-    private BlockDisplay plainPlate;
+    private BlockDisplay plainPlate, marker;
+    /** The medals won this game, lying in the tray until it is over. */
+    private final java.util.ArrayDeque<Entity> tray = new java.util.ArrayDeque<>();
     private TextDisplay sign;
     private State state = State.IDLE;
     private UUID player;
@@ -105,7 +109,7 @@ final class PusherMachine extends Machine {
             plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(x, 1.42f, (BACK + FRONT) / 2), new Vector3f(0.06f, 0.94f, FRONT - BACK));
         }
         plain(plugin, at, Material.GOLD_BLOCK, new Vector3f(0, TRAY_Y, FRONT + 0.1f), new Vector3f(1.0f, 0.04f, 0.2f));
-        plainPlate = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(0, FIELD_Y + 0.06f, PLATE_IN - 0.25f), new Vector3f(1.19f, 0.1f, 0.5f));
+        plainPlate = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(0, FIELD_Y + 0.07f, PLATE_IN - 0.25f), new Vector3f(1.19f, 0.12f, 0.5f));
         Random r = new Random(id.getLeastSignificantBits());
         for (int row = 0; row < Pusher.ROWS; row++) {
             for (int l = 0; l < Pusher.LANES; l++) {
@@ -117,15 +121,21 @@ final class PusherMachine extends Machine {
             }
         }
         for (int l = 0; l < Pusher.LANES; l++) {
-            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(laneX(l), LAMP_Y, PLATE_BACK + 0.01f), new Vector3f(0.12f, 0.1f, 0.02f));
+            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(laneX(l), LAMP_Y, PLATE_BACK + 0.01f), new Vector3f(0.16f, 0.09f, 0.02f));
             d.setBrightness(OFF);
             lamps[l] = d;
         }
         showTable(plugin);
         clickable(plugin, at(w, 0, 0, 0.75f), 1.6f, 2.0f);
-        sign = text(plugin, at(w, 0, 2.6f, 0.1f), 0.42f);
-        sign.setBillboard(Display.Billboard.VERTICAL);
-        sign.setLineWidth(180);
+        // Where the next medal will land: a green tile over the back row of the lane looked at (hidden when no one plays).
+        marker = block(plugin, at, Material.LIME_STAINED_GLASS, new Vector3f(laneX(aimLane), FIELD_Y + 0.11f, rowZ(0) + 0.04f), new Vector3f(0));
+        marker.setBrightness(new Display.Brightness(15, 15));
+        // The screen on the back wall.
+        sign = text(plugin, at(w, 0, SCREEN_Y - 0.075f, PLATE_BACK + 0.012f), 0.22f);
+        sign.setBillboard(Display.Billboard.FIXED);
+        sign.setTransformation(item(new Vector3f(), 0.22f));
+        sign.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+        sign.setLineWidth(210);
         showSign(plugin);
         if (task != null) task.cancel();
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(plugin), 1, 1);
@@ -326,6 +336,9 @@ final class PusherMachine extends Machine {
             if (aimLane != launcherLane) {
                 launcherLane = aimLane;
                 glide(launcher, modelAt(new Vector3f(laneX(aimLane), LAUNCHER_Y, LAUNCHER_Z), 1, new Quaternionf()), 3);
+                if (marker != null && marker.isValid()) {
+                    marker.setTransformation(box(new Vector3f(laneX(aimLane), FIELD_Y + 0.11f, rowZ(0) + 0.04f), new Vector3f(0.18f, 0.006f, 0.13f), null, 0));
+                }
             }
         }
         // Out of medals: a few more strokes for what is still moving, then over.
@@ -334,7 +347,7 @@ final class PusherMachine extends Machine {
 
     private void movePlate(float z, int ticks) {
         glide(plate, modelAt(new Vector3f(0, FIELD_Y + 0.01f, z), 1, new Quaternionf()), ticks);
-        if (plainPlate != null && plainPlate.isValid()) glide(plainPlate, box(new Vector3f(0, FIELD_Y + 0.06f, z - 0.25f), new Vector3f(1.19f, 0.1f, 0.5f), null, 0), ticks);
+        if (plainPlate != null && plainPlate.isValid()) glide(plainPlate, box(new Vector3f(0, FIELD_Y + 0.07f, z - 0.25f), new Vector3f(1.19f, 0.12f, 0.5f), null, 0), ticks);
     }
 
     private void showLamps() {
@@ -356,7 +369,9 @@ final class PusherMachine extends Machine {
         for (int l = 0; l < Pusher.LANES; l++) {
             for (int n = 0; n < byLane[l]; n++) {
                 Vector3f from = new Vector3f(laneX(l), FIELD_Y + 0.02f, EDGE_Z - 0.02f);
-                Vector3f to = new Vector3f(laneX(l) * 0.8f, TRAY_Y + 0.01f, FRONT + 0.1f);
+                ThreadLocalRandom jr = ThreadLocalRandom.current();
+                Vector3f to = new Vector3f(laneX(l) * 0.8f + jr.nextFloat(-0.05f, 0.05f), TRAY_Y + 0.01f + jr.nextFloat(0, 0.03f),
+                        FRONT + 0.08f + jr.nextFloat(-0.04f, 0.04f));
                 long delay = k++ * 2L;
                 later(plugin, () -> {
                     if (!spawned()) return;
@@ -367,10 +382,17 @@ final class PusherMachine extends Machine {
                         glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 6);
                     }, 1);
                     later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 7);
-                    later(plugin, () -> {
-                        remove(coin);
-                        remove(plainCoin);
-                    }, 30);
+                    if (state == State.PLAYING) {
+                        // It stays in the tray till the game is over (only the latest few).
+                        tray.add(coin);
+                        tray.add(plainCoin);
+                        while (tray.size() > TRAY_SHOWN * 2) remove(tray.poll());
+                    } else {
+                        later(plugin, () -> {
+                            remove(coin);
+                            remove(plainCoin);
+                        }, 30);
+                    }
                 }, delay);
             }
         }
@@ -380,6 +402,8 @@ final class PusherMachine extends Machine {
             showSign(plugin);
             Player p = Bukkit.getPlayer(player);
             if (p != null) p.sendActionBar(plugin.lang().get(p, "pusher.won", Lang.tag("n", push.won()), Lang.tag("won", won)));
+            TextDisplay plus = popText(plugin, at(w, 0, FIELD_Y + 0.3f, EDGE_Z + 0.1f), "<gold><b>+" + push.won(), 0.6f);
+            later(plugin, () -> remove(plus), 25);
         }
         if (push.lost() > 0) w.playSound(at(w, -0.7f, FIELD_Y, 0), Sound.BLOCK_CHAIN_BREAK, 0.4f, 0.8f);
     }
@@ -391,6 +415,10 @@ final class PusherMachine extends Machine {
         plugin.finish(Bukkit.getOfflinePlayer(player), GAME, won, tickets);
         player = null;
         medals = 0;
+        if (marker != null && marker.isValid()) marker.setTransformation(box(new Vector3f(), new Vector3f(0), null, 0));
+        later(plugin, () -> {
+            while (!tray.isEmpty()) remove(tray.poll());
+        }, 60);
         if (spawned()) {
             World w = sign.getWorld();
             w.playSound(base(w), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.1f);
@@ -427,7 +455,8 @@ final class PusherMachine extends Machine {
         if (task != null) task.cancel();
         task = null;
         plate = launcher = null;
-        plainPlate = null;
+        plainPlate = marker = null;
+        tray.clear();
         sign = null;
         launcherLane = -1;
         for (ItemDisplay[] row : piles) java.util.Arrays.fill(row, null);

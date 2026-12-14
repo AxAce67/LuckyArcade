@@ -67,8 +67,6 @@ def front_art():
         return (BASE_TOP - y) * sx
 
     # A white wave low across the front.
-    pts = [(x, py(0.5) + 18 * math.sin(x / pw * math.pi * 2)) for x in range(0, int(pw) + 1, 8)]
-    d.polygon(pts + [(pw, ph), (0, ph)], fill=(255, 255, 255, 40))
     # The price strip.
     d.rounded_rectangle([px(-HALF + 0.04), py(STRIP[1]), px(HALF - 0.04), py(STRIP[0])], radius=8, fill=(20, 16, 24, 255),
                         outline=YELLOW + (255,), width=3)
@@ -136,8 +134,11 @@ def rainbow(size=32):
     return img
 
 
-def cap_tex(colour):
-    """A capsule's coloured half: glossy, a bright highlight."""
+def cap_tex(colour, pale=False):
+    """A capsule's half: the colour, glossy, a bright highlight. {pale}: the see-through-looking top, the colour mixed
+    with white."""
+    if colour is not None and pale:
+        colour = tuple(int(c * 0.45 + 255 * 0.55) for c in colour)
     img = rainbow() if colour is None else gloss(colour, 16, 11)
     img = img.resize((16, 16))
     d = ImageDraw.Draw(img)
@@ -149,15 +150,13 @@ def capsule_boxes(m, x, y, z, r, top, bottom, band, turn=0):
     """A capsule round (x, y, z), nearly round: a box and the same box turned 45 degrees, coloured top, white bottom,
     a band where they close, little caps top and bottom. {turn} turns all of it about y (22.5 at most each way, so
     capsules in a heap don't all line up)."""
-    for extra in (0, 45):
-        a = turn + extra
-        if a > 45:
-            a -= 90
-        rot = ("y", a, (x, y, z)) if a else None
-        m.box(x - r, y + 0.003, z - r, x + r, y + r * 0.92, z + r, top, rot=rot)
-        m.box(x - r, y - r * 0.92, z - r, x + r, y - 0.003, z + r, bottom, rot=rot)
-    m.box(x - r - 0.004, y - 0.005, z - r - 0.004, x + r + 0.004, y + 0.005, z + r + 0.004, band,
-          rot=("y", turn, (x, y, z)) if turn else None)
+    rot = ("y", turn, (x, y, z)) if turn else None
+    # Two boxes crossed, one long in x and one in z: together an octagon, round enough at this size.
+    for wx, wz in ((r, r * 0.62), (r * 0.62, r)):
+        m.box(x - wx, y + 0.003, z - wz, x + wx, y + r * 0.92, z + wz, top, rot=rot)
+        m.box(x - wx, y - r * 0.92, z - wz, x + wx, y - 0.003, z + wz, bottom, rot=rot)
+    m.box(x - r - 0.004, y - 0.005, z - r * 0.62, x + r + 0.004, y + 0.005, z + r * 0.62, band, rot=rot)
+    m.box(x - r * 0.62, y - 0.005, z - r - 0.004, x + r * 0.62, y + 0.005, z + r + 0.004, band, rot=rot)
     m.box(x - r * 0.62, y + r * 0.92, z - r * 0.62, x + r * 0.62, y + r * 1.12, z + r * 0.62, top)
     m.box(x - r * 0.62, y - r * 1.12, z - r * 0.62, x + r * 0.62, y - r * 0.92, z + r * 0.62, bottom)
 
@@ -204,8 +203,8 @@ def machine():
     img, header_uv = header_art()
     header = t("header", tex("gacha_header", img))
     band = t("band", tex("gacha_band", solid((200, 200, 210), 16, 2)))
-    bottom = t("bottom", tex("gacha_cap_bottom", cap_tex((236, 236, 240))))
-    tops = {name: t("cap_" + name, tex("gacha_cap_" + name, cap_tex(colour))) for name, colour in TIERS.items()}
+    tops = {name: t("top_" + name, tex("gacha_top_" + name, cap_tex(colour, True))) for name, colour in TIERS.items()}
+    bottoms = {name: t("cap_" + name, tex("gacha_cap_" + name, cap_tex(colour))) for name, colour in TIERS.items()}
     east_uv = [side_uv[2], side_uv[1], side_uv[0], side_uv[3]]
 
     # The stand: a dark foot, four chrome legs, a chrome ring under the base.
@@ -244,14 +243,14 @@ def machine():
     names = [n for n, k in LOOKS for _ in range(k)]
     for x, y, z in heap():
         turn = rnd.choice((0, 22.5, -22.5))
-        capsule_boxes(m, x, y, z, CAP_R, tops[rnd.choice(names)], bottom, band, turn)
+        look = rnd.choice(names)
+        capsule_boxes(m, x, y, z, CAP_R, tops[look], bottoms[look], band, turn)
     # The lid: a chrome rim, a red dome in steps (each with a turned copy to round it), a white knob.
     m.box(-HALF - 0.01, CASE[1], -HALF - 0.01, HALF + 0.01, LID, HALF + 0.01, steel)
     for y0, y1, r in ((LID, LID + 0.08, 0.4), (LID + 0.08, LID + 0.15, 0.33), (LID + 0.15, LID + 0.2, 0.24),
                       (LID + 0.2, LID + 0.23, 0.14)):
-        m.box(-r, y0, -r, r, y1, r, red)
-        rr = r * 0.97
-        m.box(-rr, y0, -rr, rr, y1 - 0.004, rr, red, rot=("y", 45, (0, y0, 0)))
+        m.box(-r, y0, -r * 0.7, r, y1, r * 0.7, red)
+        m.box(-r * 0.7, y0, -r, r * 0.7, y1 - 0.002, r, red)
     m.box(-0.05, LID + 0.23, -0.05, 0.05, LID + 0.29, 0.05, white)
     # The header, standing on the lid's front.
     m.box(-0.32, LID + 0.02, 0.36, 0.32, LID + 0.16, 0.39, white, faces={"south": (header, header_uv)})
@@ -276,8 +275,8 @@ def handle():
 def capsule(name, colour):
     """A loose capsule, round its middle (for the ones that move: on top of the heap and the one that comes out)."""
     m = Model(16)
-    top = m.t("top", tex("gacha_cap_" + name, cap_tex(colour)))
-    bottom = m.t("bottom", tex("gacha_cap_bottom", cap_tex((236, 236, 240))))
+    top = m.t("top", tex("gacha_top_" + name, cap_tex(colour, True)))
+    bottom = m.t("bottom", tex("gacha_cap_" + name, cap_tex(colour)))
     band = m.t("band", tex("gacha_band", solid((200, 200, 210), 16, 2)))
     capsule_boxes(m, 0, 0, 0, CAP_R, top, bottom, band)
     m.save("gacha_capsule_" + name)

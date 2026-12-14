@@ -30,9 +30,12 @@ WALL = 0.06
 EDGE_Z = 0.27  # the table's front edge
 PLATE_BACK = -0.85  # the back wall's face; the plate slides out of it
 GLASS_Z = 0.48
-ROOF = (1.88, 1.96)
-MARQUEE = (1.96, 2.4)
-LAMP_Y = 1.3
+ROOF = (1.74, 1.82)
+MARQUEE = (1.82, 2.26)
+# On the back wall, bottom to top: the CHANCE lamps, the launcher's rail, the screen (a text display shows on it).
+LAMP_Y = 1.2
+RAIL_Y = 1.33
+SCREEN = (1.42, 1.69)
 TRAY_Y = 0.42
 CAB_Y, CAB_Z = 1.2, -0.35
 
@@ -63,6 +66,9 @@ def front_art():
         return (FIELD_Y - y) * sx
 
     # The tray's mouth, wide, with a gold frame and WIN over it.
+    f = font(int(sx * 0.09))
+    d.text((pw / 2, py(TRAY_Y + 0.3)), "WIN", font=f, fill=GOLD + (255,), anchor="mm", stroke_width=3,
+           stroke_fill=GOLD_DARK + (255,))
     d.rounded_rectangle([0.25 * sx, py(TRAY_Y + 0.22), (2 * HALF - 0.25) * sx, py(TRAY_Y - 0.02)], radius=14,
                         fill=GOLD + (255,))
     d.rounded_rectangle([0.3 * sx, py(TRAY_Y + 0.17), (2 * HALF - 0.3) * sx, py(TRAY_Y + 0.03)], radius=10,
@@ -92,24 +98,59 @@ def table_art():
 
 
 def back_art():
-    """The back wall over the plate: a night sky, a gold strip with CHANCE where the lamps sit, coins and stars."""
-    w, h = 2 * FIELD_HALF, ROOF[0] - FIELD_Y
+    """The back wall over the plate: a night sky with stars, a gold-framed strip for the CHANCE lamps with the word
+    over it, and a dark screen at the top."""
+    w, h = 2 * (HALF - WALL), ROOF[0] - FIELD_Y
     img, d, (pw, ph), uv = picture(w, h, 512)
     for y in range(int(ph)):
         t = y / ph
         d.line([(0, y), (pw, y)], fill=(int(30 + 30 * t), int(20 + 30 * t), int(80 + 60 * t), 255))
-    stars(d, (10, 10, pw - 10, ph * 0.3), (255, 255, 255, 200), 14, 5, (3, 6))
     sx = pw / w
+
+    def px(x):
+        return (x + w / 2) * sx
 
     def py(y):
         return (ROOF[0] - y) * sx
 
-    d.rectangle([0, py(LAMP_Y + 0.09), pw, py(LAMP_Y - 0.09)], fill=(30, 20, 10, 255), outline=GOLD + (255,), width=4)
-    f = font(int(sx * 0.1))
-    t = "CHANCE"
-    tw = d.textlength(t, font=f)
-    d.text(((pw - tw) / 2, py(LAMP_Y + 0.27)), t, font=f, fill=GOLD + (255,), stroke_width=3, stroke_fill=(120, 40, 10, 255))
+    stars(d, (10, py(RAIL_Y - 0.02), pw - 10, py(LAMP_Y + 0.1)), (255, 255, 255, 160), 10, 5, (2, 4))
+    # The lamps' strip.
+    d.rounded_rectangle([px(-FIELD_HALF), py(LAMP_Y + 0.07), px(FIELD_HALF), py(LAMP_Y - 0.07)], radius=8,
+                        fill=(30, 20, 10, 255), outline=GOLD + (255,), width=4)
+    f = font(int(sx * 0.045))
+    # CHANCE in small gold letters either side of the strip.
+    for x0, anchor in ((px(-FIELD_HALF) - 6, "rm"), (px(FIELD_HALF) + 6, "lm")):
+        d.text((x0, py(LAMP_Y)), "CHANCE", font=f, fill=GOLD + (255,), anchor=anchor)
+    # The screen: dark glass in a chrome frame.
+    d.rounded_rectangle([px(-0.56), py(SCREEN[1]), px(0.56), py(SCREEN[0])], radius=10, fill=(8, 10, 20, 255),
+                        outline=(200, 205, 220, 255), width=5)
+    d.rectangle([px(-0.52), py(SCREEN[1] - 0.03), px(0.52), py(SCREEN[1] - 0.06)], fill=(40, 60, 120, 120))
     return img, uv
+
+
+def inner_art():
+    """The side walls inside: deep blue, a neon strip down the front, gold coins rising."""
+    w, h = PLATE_BACK * -1 + GLASS_Z, ROOF[0] - FIELD_Y
+    img, d, (pw, ph), uv = picture(w, h, 256)
+    for y in range(int(ph)):
+        t = y / ph
+        d.line([(0, y), (pw, y)], fill=(int(24 + 20 * t), int(28 + 30 * t), int(90 + 50 * t), 255))
+    rnd = random.Random(4)
+    for _ in range(10):
+        x, y, r = rnd.uniform(10, pw - 10), rnd.uniform(10, ph - 10), rnd.uniform(4, 8)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=GOLD + (140,))
+    return img, uv
+
+
+def ceiling_art():
+    """Under the roof: dark, with two rows of little white lights."""
+    img = Image.new("RGBA", (64, 64), NAVY + (255,))
+    d = ImageDraw.Draw(img)
+    for row in (16, 48):
+        for k in range(8):
+            x = 4 + k * 8
+            d.ellipse([x - 2, row - 2, x + 2, row + 2], fill=(255, 250, 220, 255))
+    return img
 
 
 def marquee_art():
@@ -166,6 +207,9 @@ def cabinet():
     mq = t("marquee", tex("pusher_marquee", img))
     img, side_uv = side_art()
     side = t("side", tex("pusher_side", img))
+    img, inner_uv = inner_art()
+    inner = t("inner", tex("pusher_inner", img))
+    ceiling = t("ceiling", tex("pusher_ceiling", ceiling_art()))
 
     def sides(y0, y1):
         v0 = (ROOF[1] - y1) / ROOF[1] * side_uv[3]
@@ -181,12 +225,17 @@ def cabinet():
     m.box(-FIELD_HALF, FIELD_Y - 0.1, EDGE_Z, FIELD_HALF, FIELD_Y + 0.005, GLASS_Z, black)
     m.box(-FIELD_HALF, FIELD_Y - 0.02, EDGE_Z - 0.01, FIELD_HALF, FIELD_Y + 0.015, EDGE_Z + 0.01, gold)
     # The side walls, from the table up to the roof.
-    for x in (-HALF, HALF - WALL):
-        m.box(x, FIELD_Y, BACK, x + WALL, ROOF[0], FRONT, navy, faces=sides(FIELD_Y, ROOF[0]))
+    for x, face in ((-HALF, "east"), (HALF - WALL, "west")):
+        faces = sides(FIELD_Y, ROOF[0])
+        faces[face] = (inner, inner_uv if face == "east" else [inner_uv[2], inner_uv[1], inner_uv[0], inner_uv[3]])
+        m.box(x, FIELD_Y, BACK, x + WALL, ROOF[0], FRONT, navy, faces=faces)
+        # A neon strip down the inside, just behind the glass.
+        nx = x + WALL if face == "east" else x - 0.012
+        m.box(nx, FIELD_Y + 0.02, GLASS_Z - 0.06, nx + 0.012, ROOF[0] - 0.02, GLASS_Z - 0.03, cyan)
     # The back wall with its picture, and the box behind it the plate comes out of.
     m.box(-HALF + WALL, FIELD_Y, BACK, HALF - WALL, ROOF[0], PLATE_BACK, navy, faces={"south": (back, back_uv)})
     # The launcher's rail, across the back wall.
-    m.box(-FIELD_HALF, 1.58, PLATE_BACK, FIELD_HALF, 1.61, PLATE_BACK + 0.04, steel)
+    m.box(-FIELD_HALF, RAIL_Y - 0.015, PLATE_BACK, FIELD_HALF, RAIL_Y + 0.015, PLATE_BACK + 0.04, steel)
     # The glass front, framed; neon up its edges.
     m.box(-HALF + WALL, FIELD_Y + 0.02, GLASS_Z, HALF - WALL, ROOF[0], GLASS_Z + 0.01, gl)
     for x in (-HALF - 0.005, HALF - 0.025):
@@ -198,29 +247,40 @@ def cabinet():
     for x in (-0.5, 0.48):
         m.box(x, TRAY_Y, FRONT, x + 0.02, TRAY_Y + 0.08, FRONT + 0.2, gold)
     # The roof and the marquee.
-    m.box(-HALF - 0.02, ROOF[0], BACK, HALF + 0.02, ROOF[1], FRONT + 0.04, steel)
+    m.box(-HALF - 0.02, ROOF[0], BACK, HALF + 0.02, ROOF[1], FRONT + 0.04, steel, faces={"down": ceiling})
     m.box(-HALF, MARQUEE[0], -0.25, HALF, MARQUEE[1], FRONT, navy, faces={"south": (mq, mq_uv)})
     m.box(-HALF - 0.02, MARQUEE[1], -0.27, HALF + 0.02, MARQUEE[1] + 0.03, FRONT + 0.02, steel)
     m.save("pusher_cabinet")
 
 
 def plate():
-    """The pusher plate: as wide as the table, coming out of the back wall; its front a chrome bumper."""
+    """The pusher plate: as wide as the table, coming out of the back wall; pink, yellow arrows on top pointing
+    forward, a chrome bumper on its front."""
     m = Model(16)
-    navy = m.t("navy", tex("pusher_plate", gloss((60, 70, 120), 16, 6)))
+    img = Image.new("RGBA", (64, 64), PINK + (255,))
+    d = ImageDraw.Draw(img)
+    for k in range(4):
+        x = 8 + k * 16
+        d.polygon([(x - 5, 40), (x + 5, 40), (x + 5, 26), (x + 9, 26), (x, 14), (x - 9, 26), (x - 5, 26)], fill=GOLD + (255,))
+    top = m.t("top", tex("pusher_plate_top", img))
+    pink = m.t("pink", tex("pusher_plate", gloss(PINK, 16, 6)))
     steel = m.t("steel", tex("pusher_chrome", chrome(32)))
-    m.box(-FIELD_HALF + 0.005, 0, -0.5, FIELD_HALF - 0.005, 0.1, -0.02, navy)
-    m.box(-FIELD_HALF + 0.005, 0, -0.02, FIELD_HALF - 0.005, 0.1, 0, steel)
+    m.box(-FIELD_HALF + 0.005, 0, -0.5, FIELD_HALF - 0.005, 0.12, -0.025, pink, faces={"up": top})
+    m.box(-FIELD_HALF + 0.005, 0, -0.025, FIELD_HALF - 0.005, 0.12, 0, steel)
     m.save("pusher_plate")
 
 
 def launcher():
-    """The launcher: a chrome funnel with a gold spout, riding the rail; the spout's tip at the centre."""
+    """The launcher: a gold funnel on a chrome carriage, riding the rail, with a red lamp on top; the spout's tip at
+    the centre."""
     m = Model(16)
     steel = m.t("steel", tex("pusher_chrome", chrome(32)))
     gold = m.t("gold", tex("pusher_gold", gloss(GOLD, 16, 3)))
-    m.box(-0.08, 0.08, -0.12, 0.08, 0.2, 0.02, steel)
-    m.box(-0.04, 0, -0.06, 0.04, 0.08, 0.02, gold)
+    red = m.t("red", tex("pusher_lamp", solid((255, 60, 60), 16, 3)))
+    m.box(-0.1, 0.02, -0.08, 0.1, 0.07, 0.03, steel)
+    m.box(-0.08, 0.07, -0.07, 0.08, 0.17, 0.03, gold)
+    m.box(-0.05, -0.04, -0.04, 0.05, 0.02, 0.02, gold)
+    m.box(-0.025, 0.17, -0.045, 0.025, 0.21, 0.005, red)
     m.save("pusher_launcher")
 
 
@@ -228,23 +288,23 @@ def coin_tex():
     img = Image.new("RGBA", (16, 16))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 15, 15], fill=GOLD + (255,))
-    d.rectangle([2, 2, 13, 13], outline=GOLD_DARK + (255,))
+    d.ellipse([2, 2, 13, 13], outline=GOLD_DARK + (255,))
     d.rectangle([6, 5, 9, 10], fill=(255, 240, 160, 255))
     return img
 
 
 def pile(n):
-    """{n} medals lying in a little heap, round the middle of its bottom; each a gold disc (a box and the same box
-    turned 45 degrees)."""
+    """{n} medals lying in a little heap, round the middle of its bottom; each a gold disc (two boxes crossed, an
+    octagon)."""
     m = Model(16)
     coin = m.t("coin", tex("pusher_coin", coin_tex()))
     edge = m.t("edge", tex("pusher_edge", solid(GOLD_DARK, 16, 4)))
-    spots = [(0, 0, 0), (0.035, 0.022, -0.03), (-0.03, 0.044, 0.025), (0.01, 0.066, 0.01)]
-    r = 0.065
+    spots = [(0, 0, 0), (0.035, 0.018, -0.03), (-0.03, 0.036, 0.025), (0.01, 0.054, 0.01)]
+    r = 0.068
     for k in range(n):
         x, y, z = spots[k]
-        for rot in (None, ("y", 45, (x, y, z))):
-            m.box(x - r, y, z - r, x + r, y + 0.02, z + r, edge, faces={"up": coin, "down": coin}, rot=rot)
+        for wx, wz in ((r, r * 0.62), (r * 0.62, r)):
+            m.box(x - wx, y, z - wz, x + wx, y + 0.018, z + wz, edge, faces={"up": coin, "down": coin})
     m.save("pusher_pile_%d" % n)
 
 
