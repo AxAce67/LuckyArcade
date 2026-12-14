@@ -84,4 +84,24 @@ class MachinesTest {
         assertTrue(Strike.points(0.95, true) < 100);
         assertTrue(Strike.points(0.7, true) > Strike.points(0.7, false));
     }
+
+    @Test
+    void pusherKeepsEveryMedalAndPaysAboutOneForOne() {
+        Pusher t = new Pusher(new Random(3));
+        int before = t.total(), dropped = 0, won = 0, lost = 0;
+        Random r = new Random(4);
+        for (int i = 0; i < 2000; i++) {
+            t.drop(r.nextInt(Pusher.LANES));
+            dropped++;
+            Pusher.Push p = t.push(true);
+            won += p.won();
+            lost += p.lost();
+            for (int row = 1; row < Pusher.ROWS; row++) {
+                for (int l = 0; l < Pusher.LANES; l++) assertTrue(t.coins(row, l) <= Pusher.CAP);
+            }
+        }
+        assertEquals(before + dropped, t.total() + won + lost);
+        double back = won / (double) dropped;
+        assertTrue(back > 0.5 && back < 0.85, "won back " + back);
+    }
 }

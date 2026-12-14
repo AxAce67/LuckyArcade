@@ -87,6 +87,15 @@ games:
       purple: {weight: 13, tickets: 60}
       gold: {weight: 6, tickets: 150}
       rainbow: {weight: 1, tickets: 500}
+  # Medal pusher (/arcade place pusher): drop medals onto the table; the ones pushed over the front edge are won.
+  # The score is the medals won. A full table gives back roughly two medals in three.
+  pusher:
+    price: 100
+    # Medals for the price.
+    medals: 10
+    tickets-per-medal: 4
+    # Medals that rain down when one is dropped in the lane under the pink CHANCE lamp.
+    chance-medals: 6
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

@@ -15,7 +15,7 @@ import sh.aki.luckyarcade.core.Scores;
 
 /** /arcade and its sub-commands: the menu, tickets, prizes, high scores, odds, and the admins' tools. */
 final class ArcadeCommand implements TabExecutor {
-    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, StackerMachine.GAME, PunchMachine.GAME, HammerMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
+    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, StackerMachine.GAME, PunchMachine.GAME, HammerMachine.GAME, PusherMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
     private final LuckyArcadePlugin plugin;
 
     ArcadeCommand(LuckyArcadePlugin plugin) {
@@ -153,6 +153,8 @@ final class ArcadeCommand implements TabExecutor {
         lang.send(sender, "odds.punch.line", Lang.tag("price", plugin.format(s.punch().price())), Lang.tag("per", trim(s.punch().ticketsPerPoint())));
         lang.send(sender, "odds.hammer.line", Lang.tag("price", plugin.format(s.hammer().price())), Lang.tag("per", trim(s.hammer().ticketsPerPoint())),
                 Lang.tag("bell", s.hammer().bellTickets()));
+        lang.send(sender, "odds.pusher.line", Lang.tag("price", plugin.format(s.pusher().price())), Lang.tag("medals", s.pusher().medals()),
+                Lang.tag("per", trim(s.pusher().ticketsPerMedal())), Lang.tag("shower", s.pusher().shower()));
         double all = s.gacha().tiers().stream().mapToDouble(Settings.GachaTier::weight).sum();
         StringBuilder tiers = new StringBuilder();
         double average = 0;

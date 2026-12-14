@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
-        Stacker stacker, Simple punch, Hammer hammer, Gacha gacha) {
+        Stacker stacker, Simple punch, Hammer hammer, Gacha gacha, Pusher pusher) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -35,6 +35,9 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     /** The capsule machine: its tiers in order, white, blue, purple, gold, rainbow. */
     record Gacha(long price, java.util.List<GachaTier> tiers) {}
+
+    /** The medal pusher: medals for the price, tickets for each medal won, medals in a CHANCE shower. */
+    record Pusher(long price, int medals, double ticketsPerMedal, int shower) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -76,7 +79,8 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         g = section(c, "games.punch");
         Simple punch = new Simple(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.02)));
         return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
-                stacker, punch, hammer(section(c, "games.hammer")), gacha(section(c, "games.gacha")));
+                stacker, punch, hammer(section(c, "games.hammer")), gacha(section(c, "games.gacha")),
+                pusher(section(c, "games.pusher")));
     }
 
     private static final double[][] GACHA = {{50, 15}, {30, 30}, {13, 60}, {6, 150}, {1, 500}};
@@ -91,6 +95,11 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         }
         if (tiers.stream().allMatch(t -> t.weight() <= 0)) tiers.set(0, new GachaTier(1, tiers.get(0).tickets()));
         return new Gacha(price(g, 100), java.util.List.copyOf(tiers));
+    }
+
+    private static Pusher pusher(ConfigurationSection g) {
+        return new Pusher(price(g, 100), Math.max(1, Math.min(100, g.getInt("medals", 10))), Math.max(0, g.getDouble("tickets-per-medal", 4)),
+                Math.max(0, Math.min(30, g.getInt("chance-medals", 6))));
     }
 
     private static Hammer hammer(ConfigurationSection g) {
