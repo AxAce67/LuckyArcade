@@ -65,6 +65,11 @@ games:
     minor-tickets: 30
     # For all 15 rows.
     major-tickets: 200
+  # Punching machine (/arcade place punch): three punches, up to 999 points each, the total is the score.
+  # A punch with the meters near the top scores most; a jump's critical hit adds a third, sprinting a tenth.
+  punch:
+    price: 100
+    tickets-per-point: 0.02
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

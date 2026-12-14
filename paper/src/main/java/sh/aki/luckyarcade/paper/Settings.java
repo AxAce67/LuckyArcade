@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
-        Stacker stacker) {
+        Stacker stacker, Simple punch) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -23,6 +23,9 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
      * top.
      */
     record Stacker(long price, double ticketsPerRow, int minorRow, long minorTickets, long majorTickets) {}
+
+    /** A machine with just a price and tickets for each point. */
+    record Simple(long price, double ticketsPerPoint) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -61,8 +64,10 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         Stacker stacker = new Stacker(price(g, 100), Math.max(0, g.getDouble("tickets-per-row", 1)),
                 Math.max(0, Math.min(sh.aki.luckyarcade.core.Stacker.ROWS - 1, g.getInt("minor-row", 11))),
                 Math.max(0, g.getLong("minor-tickets", 30)), Math.max(0, g.getLong("major-tickets", 200)));
+        g = section(c, "games.punch");
+        Simple punch = new Simple(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.02)));
         return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
-                stacker);
+                stacker, punch);
     }
 
     private static ConfigurationSection section(FileConfiguration c, String path) {

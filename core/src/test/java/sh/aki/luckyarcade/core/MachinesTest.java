@@ -54,4 +54,21 @@ class MachinesTest {
         assertEquals(Stacker.Phase.WON, s.phase());
         assertEquals(Stacker.ROWS, s.height());
     }
+
+    @Test
+    void powerMeterRunsUpAndDown() {
+        assertEquals(0, Power.level(0, 20), 1e-9);
+        assertEquals(1, Power.level(10, 20), 1e-9);
+        assertEquals(0.5, Power.level(15, 20), 1e-9);
+        assertEquals(0, Power.level(20, 20), 1e-9);
+    }
+
+    @Test
+    void powerIsBestAtTheTopAndWithBoosts() {
+        assertEquals(800, Power.score(1, false, false, 0));
+        assertEquals(60, Power.score(0, false, false, 0));
+        assertTrue(Power.score(0.9, false, false, 0) > Power.score(0.6, false, false, 0) + 150);
+        assertEquals(Power.MAX, Power.score(1, true, true, 1));
+        assertTrue(Power.score(0.8, true, false, 0) > Power.score(0.8, false, true, 0));
+    }
 }
