@@ -310,11 +310,11 @@ final class PusherMachine extends Machine {
         World w = sign.getWorld();
         w.playSound(at(w, laneX(lane), LAUNCHER_Y, LAUNCHER_Z), Sound.BLOCK_CHAIN_HIT, 0.8f, 1.6f);
         // The medal passes the pocket's height a few ticks after it leaves the launcher.
-        float pocketThen = pocketX(tickNo + 3);
+        float pocketThen = pocketX(tickNo + 5);
         if (Math.abs(pocketThen - laneX(lane)) < POCKET_CATCH) {
             intoPocket(plugin, p, lane, pocketThen);
         } else {
-            fall(plugin, lane, LAUNCHER_Y - 0.02f, 6);
+            fall(plugin, lane, LAUNCHER_Y - 0.02f, 8);
         }
         showSign(plugin);
     }
@@ -329,9 +329,9 @@ final class PusherMachine extends Machine {
         Vector3f to = new Vector3f(x, POCKET_Y + 0.02f, POCKET_Z);
         falling++;
         later(plugin, () -> {
-            glide(coin, modelAt(to, 0.8f, new Quaternionf().rotationX(1.4f)), 3);
-            glide(plainCoin, box(to, new Vector3f(0.1f, 0.02f, 0.1f), null, 0), 3);
-        }, 1);
+            glide(coin, modelAt(to, 0.8f, new Quaternionf().rotationX(1.4f)), 4);
+            glide(plainCoin, box(to, new Vector3f(0.1f, 0.02f, 0.1f), null, 0), 4);
+        }, 3);
         later(plugin, () -> {
             remove(coin);
             remove(plainCoin);
@@ -346,7 +346,7 @@ final class PusherMachine extends Machine {
             showLamps();
             if (p.isOnline()) p.sendActionBar(plugin.lang().get(p, "pusher.pocket"));
             showSign(plugin);
-        }, 5);
+        }, 8);
     }
 
     /** A medal falls from {@code fromY} over {@code lane} onto the back row, in {@code ticks}. */
@@ -358,10 +358,11 @@ final class PusherMachine extends Machine {
         ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, 1, new Quaternionf().rotationX(1.2f));
         BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, new Vector3f(0.13f, 0.02f, 0.13f));
         falling++;
+        // A new display has to reach the player before it can glide; moved at once it would just jump there.
         later(plugin, () -> {
             glide(coin, modelAt(to, 1, new Quaternionf()), ticks);
             glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), ticks);
-        }, 1);
+        }, 3);
         later(plugin, () -> {
             remove(coin);
             remove(plainCoin);
@@ -370,7 +371,7 @@ final class PusherMachine extends Machine {
             table.drop(lane);
             showTable(plugin);
             w.playSound(at(w, laneX(lane), FIELD_Y, rowZ(0)), Sound.BLOCK_CHAIN_STEP, 0.7f, 1.8f);
-        }, ticks + 2L);
+        }, ticks + 4L);
     }
 
     /** A shower of {@code n} medals from the roof across the table. */
@@ -382,7 +383,7 @@ final class PusherMachine extends Machine {
         for (int k = 0; k < n; k++) {
             int lane = r.nextInt(Pusher.LANES);
             later(plugin, () -> {
-                if (spawned()) fall(plugin, lane, 1.65f, 8);
+                if (spawned()) fall(plugin, lane, 1.65f, 12);
             }, 6L + k * 3L);
         }
     }
@@ -522,12 +523,12 @@ final class PusherMachine extends Machine {
                     later(plugin, () -> {
                         glide(coin, modelAt(mid, 1, new Quaternionf().rotationX(-0.4f)), 3);
                         glide(plainCoin, box(mid, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 3);
-                    }, 1);
+                    }, 3);
                     later(plugin, () -> {
                         glide(coin, modelAt(to, 0.75f, flat), 4);
                         glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 4);
-                    }, 4);
-                    later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 7);
+                    }, 6);
+                    later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 10);
                     if (state == State.PLAYING) {
                         // It stays in the tray till the game is over (only the latest few).
                         tray.add(coin);
