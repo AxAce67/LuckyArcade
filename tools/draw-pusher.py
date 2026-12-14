@@ -138,21 +138,43 @@ def inner_art():
     for y in range(int(ph)):
         t = y / ph
         d.line([(0, y), (pw, y)], fill=(int(24 + 20 * t), int(28 + 30 * t), int(90 + 50 * t), 255))
-    rnd = random.Random(4)
-    for _ in range(10):
-        x, y, r = rnd.uniform(10, pw - 10), rnd.uniform(10, ph - 10), rnd.uniform(4, 8)
-        d.ellipse([x - r, y - r, x + r, y + r], fill=GOLD + (140,))
+    # Two thin gold lines along the wall, low and high.
+    for y in (ph * 0.82, ph * 0.86):
+        d.rectangle([0, y, pw, y + 1], fill=GOLD + (200,))
     return img, uv
 
 
+def chute_art():
+    """The slot past the table's front edge, sloping down to the tray: dark, lit gold arrows pointing down it."""
+    img = Image.new("RGBA", (128, 64), (16, 14, 26, 255))
+    d = ImageDraw.Draw(img)
+    for y in range(64):
+        k = 1 - y / 64 * 0.6
+        d.line([(0, y), (127, y)], fill=(int(40 * k), int(34 * k), int(60 * k), 255))
+    for k in range(6):
+        x = 11 + k * 21
+        for j, a in ((0, 255), (1, 140)):
+            y = 14 + j * 22
+            d.polygon([(x - 8, y), (x + 8, y), (x, y + 12)], fill=GOLD + (a,))
+    return img
+
+
+def gutter_art():
+    """The gutters at the sides, where medals are lost: dark red stripes."""
+    img = Image.new("RGBA", (32, 32), (40, 8, 14, 255))
+    d = ImageDraw.Draw(img)
+    for k in range(-32, 32, 8):
+        d.polygon([(k, 32), (k + 4, 32), (k + 36, 0), (k + 32, 0)], fill=(110, 20, 30, 255))
+    return img
+
+
 def ceiling_art():
-    """Under the roof: dark, with two rows of little white lights."""
+    """Under the roof: dark, with two long light strips across."""
     img = Image.new("RGBA", (64, 64), NAVY + (255,))
     d = ImageDraw.Draw(img)
-    for row in (16, 48):
-        for k in range(8):
-            x = 4 + k * 8
-            d.ellipse([x - 2, row - 2, x + 2, row + 2], fill=(255, 250, 220, 255))
+    for row in (20, 44):
+        d.rectangle([2, row - 2, 61, row + 1], fill=(200, 210, 240, 255))
+        d.rectangle([2, row - 1, 61, row], fill=(255, 255, 255, 255))
     return img
 
 
@@ -213,6 +235,8 @@ def cabinet():
     img, inner_uv = inner_art()
     inner = t("inner", tex("pusher_inner", img))
     ceiling = t("ceiling", tex("pusher_ceiling", ceiling_art()))
+    chute = t("chute", tex("pusher_chute", chute_art()))
+    gutter = t("gutter", tex("pusher_gutter", gutter_art()))
 
     def sides(y0, y1):
         v0 = (ROOF[1] - y1) / ROOF[1] * side_uv[3]
@@ -224,8 +248,11 @@ def cabinet():
     m.box(-FIELD_HALF, FIELD_Y, PLATE_BACK, FIELD_HALF, FIELD_Y + 0.01, EDGE_Z, navy, faces={"up": (table, table_uv)})
     # The gutters either side and the drop beyond the front edge: dark.
     for x0, x1 in ((-HALF + WALL, -FIELD_HALF), (FIELD_HALF, HALF - WALL)):
-        m.box(x0, FIELD_Y - 0.1, PLATE_BACK, x1, FIELD_Y + 0.005, GLASS_Z, black)
-    m.box(-FIELD_HALF, FIELD_Y - 0.1, EDGE_Z, FIELD_HALF, FIELD_Y + 0.005, GLASS_Z, black)
+        m.box(x0, FIELD_Y - 0.1, PLATE_BACK, x1, FIELD_Y - 0.03, GLASS_Z, black, faces={"up": gutter})
+    # Past the front edge: a chute sloping down into the base, arrows lit down it; a gold lip at the edge.
+    m.box(-FIELD_HALF, FIELD_Y - 0.15, EDGE_Z, FIELD_HALF, FIELD_Y - 0.13, GLASS_Z + 0.04, black, faces={"up": chute},
+          rot=("x", 22.5, (0, FIELD_Y - 0.13, EDGE_Z)))
+    m.box(-FIELD_HALF, FIELD_Y - 0.13, EDGE_Z, FIELD_HALF, FIELD_Y - 0.01, EDGE_Z + 0.015, black)
     m.box(-FIELD_HALF, FIELD_Y - 0.02, EDGE_Z - 0.01, FIELD_HALF, FIELD_Y + 0.015, EDGE_Z + 0.01, gold)
     # The side walls, from the table up to the roof.
     for x, face in ((-HALF, "east"), (HALF - WALL, "west")):

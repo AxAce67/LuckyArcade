@@ -509,17 +509,24 @@ final class PusherMachine extends Machine {
             for (int n = 0; n < byLane[l]; n++) {
                 Vector3f from = new Vector3f(laneX(l), FIELD_Y + 0.02f, EDGE_Z - 0.02f);
                 ThreadLocalRandom jr = ThreadLocalRandom.current();
-                Vector3f to = new Vector3f(laneX(l) * 0.8f + jr.nextFloat(-0.05f, 0.05f), TRAY_Y + 0.01f + jr.nextFloat(0, 0.03f),
-                        FRONT + 0.08f + jr.nextFloat(-0.04f, 0.04f));
+                Vector3f to = new Vector3f(laneX(l) * 0.8f + jr.nextFloat(-0.06f, 0.06f), TRAY_Y + 0.005f + (tray.size() / 2 % 3) * 0.012f,
+                        FRONT + 0.1f + jr.nextFloat(-0.04f, 0.04f));
                 long delay = k++ * 2L;
                 later(plugin, () -> {
                     if (!spawned()) return;
                     ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, 1, new Quaternionf());
                     BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, new Vector3f(0.13f, 0.02f, 0.13f));
+                    Quaternionf flat = new Quaternionf().rotationY(jr.nextFloat(0, 6.28f));
+                    // Over the edge, down the chute, then out into the tray.
+                    Vector3f mid = new Vector3f(from.x, FIELD_Y - 0.2f, 0.44f);
                     later(plugin, () -> {
-                        glide(coin, modelAt(to, 1, new Quaternionf().rotationX(0.4f)), 6);
-                        glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 6);
+                        glide(coin, modelAt(mid, 1, new Quaternionf().rotationX(-0.4f)), 3);
+                        glide(plainCoin, box(mid, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 3);
                     }, 1);
+                    later(plugin, () -> {
+                        glide(coin, modelAt(to, 0.75f, flat), 4);
+                        glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 4);
+                    }, 4);
                     later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 7);
                     if (state == State.PLAYING) {
                         // It stays in the tray till the game is over (only the latest few).
