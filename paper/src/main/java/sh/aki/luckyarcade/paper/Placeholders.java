@@ -11,7 +11,7 @@ import sh.aki.luckyarcade.core.Scores;
  *
  * <ul>
  *   <li>{@code %luckyarcade_tickets%}: the player's tickets</li>
- *   <li>{@code _best_<game>}: the player's best score at mole, shooting, basket, stacker, punch, hammer, pusher, snake, merge, bricks, blocks or dodge</li>
+ *   <li>{@code _best_<game>}: the player's best score at mole, shooting, basket, stacker, punch, hammer, pusher, hockey, snake, merge, bricks, blocks or dodge</li>
  *   <li>{@code _top_<game>_<1-10>_name}, {@code _score}: this week's high scores</li>
  * </ul>
  */

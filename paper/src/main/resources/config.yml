@@ -96,6 +96,15 @@ games:
     tickets-per-medal: 4
     # Medals that rain down when one is dropped in the lane under the pink CHANCE lamp.
     chance-medals: 6
+  # Air hockey (/arcade place hockey): a table three blocks long, a player at each end; with no one at the other end
+  # the machine plays. Each player pays. The score is the goals scored.
+  hockey:
+    price: 100
+    # First to this many goals wins.
+    goals: 7
+    tickets-per-goal: 3
+    # More for the winner.
+    win-tickets: 20
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

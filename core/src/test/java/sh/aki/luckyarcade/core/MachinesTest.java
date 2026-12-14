@@ -104,4 +104,60 @@ class MachinesTest {
         double back = won / (double) dropped;
         assertTrue(back > 0.5 && back < 0.85, "won back " + back);
     }
+
+    @Test
+    void hockeyPuckBouncesAndScores() {
+        Hockey h = new Hockey();
+        // Into the side rail: comes back the other way, still on the table.
+        h.puck(0.4, 0.5, 0.2, 0);
+        for (int i = 0; i < 3; i++) h.step();
+        assertTrue(h.puckX() < Hockey.HALF_W);
+        // Straight at the -z goal through its mouth: side 1 lets one in.
+        h = new Hockey();
+        for (int i = 0; i < 5; i++) {
+            h.aim(1, 0.4, -0.5);
+            h.step();
+        }
+        h.puck(0, -0.6, 0, -0.2);
+        Hockey.Event e = Hockey.Event.NONE;
+        for (int i = 0; i < 20 && e != Hockey.Event.GOAL_1; i++) {
+            h.aim(1, 0.4, -0.5);
+            e = h.step();
+        }
+        assertEquals(Hockey.Event.GOAL_1, e);
+        // Off the end rail beside the goal: a bounce, not a goal.
+        h = new Hockey();
+        h.puck(0.4, 0.8, 0, 0.2);
+        for (int i = 0; i < 5; i++) assertTrue(h.step() != Hockey.Event.GOAL_0);
+        assertTrue(h.puckZ() < Hockey.HALF_L);
+    }
+
+    @Test
+    void hockeyMalletHitsThePuckAndStaysInItsHalf() {
+        Hockey h = new Hockey();
+        h.puck(0, 0.4, 0, 0);
+        boolean hit = false;
+        for (int i = 0; i < 10; i++) {
+            h.aim(0, 0, 0.2);
+            if (h.step() == Hockey.Event.HIT) hit = true;
+        }
+        assertTrue(hit);
+        assertTrue(h.puckZ() < 0.4);
+        h.aim(0, 0, -1);
+        h.step();
+        assertTrue(h.malletZ(0) > 0);
+    }
+
+    @Test
+    void hockeyComputerPlaysWithoutLeavingItsHalf() {
+        Hockey h = new Hockey();
+        h.serve(1);
+        for (int i = 0; i < 400; i++) {
+            h.computer(1, 0.08);
+            h.computer(0, 0.08);
+            h.step();
+            assertTrue(h.malletZ(1) < 0 && h.malletZ(0) > 0);
+            assertTrue(Math.abs(h.puckX()) <= Hockey.HALF_W);
+        }
+    }
 }

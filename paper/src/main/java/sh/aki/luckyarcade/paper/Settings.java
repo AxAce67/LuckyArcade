@@ -7,7 +7,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
-        Stacker stacker, Simple punch, Hammer hammer, Gacha gacha, Pusher pusher) {
+        Stacker stacker, Simple punch, Hammer hammer, Gacha gacha, Pusher pusher,
+        Hockey hockey) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -38,6 +39,9 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     /** The medal pusher: medals for the price, tickets for each medal won, medals in a CHANCE shower. */
     record Pusher(long price, int medals, double ticketsPerMedal, int shower) {}
+
+    /** Air hockey: first to so many goals; tickets for each goal scored and for the win. */
+    record Hockey(long price, int goals, double ticketsPerGoal, long winTickets) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -80,7 +84,7 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         Simple punch = new Simple(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.02)));
         return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
                 stacker, punch, hammer(section(c, "games.hammer")), gacha(section(c, "games.gacha")),
-                pusher(section(c, "games.pusher")));
+                pusher(section(c, "games.pusher")), hockey(section(c, "games.hockey")));
     }
 
     private static final double[][] GACHA = {{50, 15}, {30, 30}, {13, 60}, {6, 150}, {1, 500}};
@@ -100,6 +104,11 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     private static Pusher pusher(ConfigurationSection g) {
         return new Pusher(price(g, 100), Math.max(1, Math.min(100, g.getInt("medals", 10))), Math.max(0, g.getDouble("tickets-per-medal", 4)),
                 Math.max(0, Math.min(30, g.getInt("chance-medals", 6))));
+    }
+
+    private static Hockey hockey(ConfigurationSection g) {
+        return new Hockey(price(g, 100), Math.max(1, Math.min(21, g.getInt("goals", 7))), Math.max(0, g.getDouble("tickets-per-goal", 3)),
+                Math.max(0, g.getLong("win-tickets", 20)));
     }
 
     private static Hammer hammer(ConfigurationSection g) {
