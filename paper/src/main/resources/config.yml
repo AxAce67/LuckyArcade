@@ -77,6 +77,16 @@ games:
     tickets-per-point: 0.1
     # More tickets for each ring of the bell.
     bell-tickets: 10
+  # Capsule machine (/arcade place gacha): turn the handle, a capsule comes out. Its colour is the prize.
+  # weight: how often it comes out against the others; tickets: what it is worth.
+  gacha:
+    price: 100
+    capsules:
+      white: {weight: 50, tickets: 15}
+      blue: {weight: 30, tickets: 30}
+      purple: {weight: 13, tickets: 60}
+      gold: {weight: 6, tickets: 150}
+      rainbow: {weight: 1, tickets: 500}
   # The video game cabinet (/arcade place retro): sit down and pick one of these games on its screen.
   snake:
     price: 100

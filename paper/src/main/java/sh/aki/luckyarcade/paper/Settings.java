@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 /** config.yml, read once; a reload makes a new one. Values out of range are pulled back in. */
 record Settings(PackSettings pack, String language, boolean prizesAnywhere, Crane crane, Mole mole, Shooting shooting, Basket basket, Map<String, Video> video,
-        Stacker stacker, Simple punch, Hammer hammer) {
+        Stacker stacker, Simple punch, Hammer hammer, Gacha gacha) {
     record PackSettings(boolean enabled, boolean required, int port, String bind, String url) {}
 
     record Crane(long price, int seconds, double strength, double dropChance) {}
@@ -29,6 +29,12 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
 
     /** The hammer game: tickets for each point, and more for each ring of the bell. */
     record Hammer(long price, double ticketsPerPoint, long bellTickets) {}
+
+    /** One colour of capsule: how often it comes out (against the others' weights) and its tickets. */
+    record GachaTier(double weight, long tickets) {}
+
+    /** The capsule machine: its tiers in order, white, blue, purple, gold, rainbow. */
+    record Gacha(long price, java.util.List<GachaTier> tiers) {}
 
     /** A game on the video game cabinet. */
     record Video(long price, double ticketsPerPoint) {}
@@ -70,7 +76,21 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
         g = section(c, "games.punch");
         Simple punch = new Simple(price(g, 100), Math.max(0, g.getDouble("tickets-per-point", 0.02)));
         return new Settings(pack, language, c.getBoolean("prizes-anywhere", true), crane, mole, shooting, basket, Map.copyOf(video),
-                stacker, punch, hammer(section(c, "games.hammer")));
+                stacker, punch, hammer(section(c, "games.hammer")), gacha(section(c, "games.gacha")));
+    }
+
+    private static final double[][] GACHA = {{50, 15}, {30, 30}, {13, 60}, {6, 150}, {1, 500}};
+
+    private static Gacha gacha(ConfigurationSection g) {
+        java.util.List<GachaTier> tiers = new java.util.ArrayList<>();
+        for (int k = 0; k < GachaMachine.TIERS.size(); k++) {
+            ConfigurationSection t = g.getConfigurationSection("capsules." + GachaMachine.TIERS.get(k));
+            double weight = t == null ? GACHA[k][0] : Math.max(0, t.getDouble("weight", GACHA[k][0]));
+            long tickets = t == null ? (long) GACHA[k][1] : Math.max(0, t.getLong("tickets", (long) GACHA[k][1]));
+            tiers.add(new GachaTier(weight, tickets));
+        }
+        if (tiers.stream().allMatch(t -> t.weight() <= 0)) tiers.set(0, new GachaTier(1, tiers.get(0).tickets()));
+        return new Gacha(price(g, 100), java.util.List.copyOf(tiers));
     }
 
     private static Hammer hammer(ConfigurationSection g) {

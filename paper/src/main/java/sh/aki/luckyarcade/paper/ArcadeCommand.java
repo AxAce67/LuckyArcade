@@ -153,6 +153,19 @@ final class ArcadeCommand implements TabExecutor {
         lang.send(sender, "odds.punch.line", Lang.tag("price", plugin.format(s.punch().price())), Lang.tag("per", trim(s.punch().ticketsPerPoint())));
         lang.send(sender, "odds.hammer.line", Lang.tag("price", plugin.format(s.hammer().price())), Lang.tag("per", trim(s.hammer().ticketsPerPoint())),
                 Lang.tag("bell", s.hammer().bellTickets()));
+        double all = s.gacha().tiers().stream().mapToDouble(Settings.GachaTier::weight).sum();
+        StringBuilder tiers = new StringBuilder();
+        double average = 0;
+        for (int k = 0; k < GachaMachine.TIERS.size(); k++) {
+            Settings.GachaTier t = s.gacha().tiers().get(k);
+            if (t.weight() <= 0) continue;
+            average += t.weight() / all * t.tickets();
+            if (!tiers.isEmpty()) tiers.append(lang.raw(sender, "odds.gacha.sep"));
+            tiers.append(lang.raw(sender, "odds.gacha.tier").replace("<tier>", lang.raw(sender, "gacha.tier." + GachaMachine.TIERS.get(k)))
+                    .replace("<chance>", percent(t.weight() / all)).replace("<tickets>", String.valueOf(t.tickets())));
+        }
+        lang.send(sender, "odds.gacha.line", Lang.tag("price", plugin.format(s.gacha().price())),
+                Lang.tag("tiers", MiniText.of(tiers.toString())), Lang.tag("average", Math.round(average)));
         for (String g : RetroMachine.GAMES) {
             lang.send(sender, "odds." + g + ".line", Lang.tag("price", plugin.format(s.video(g).price())), Lang.tag("per", trim(s.video(g).ticketsPerPoint())));
         }
