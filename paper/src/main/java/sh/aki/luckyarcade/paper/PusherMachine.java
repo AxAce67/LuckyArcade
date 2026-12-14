@@ -250,7 +250,8 @@ final class PusherMachine extends Machine {
         if (state == State.IDLE) {
             sign.text(MiniText.of(sign(plugin, "sign.pusher.idle", "price", plugin.format(s.price()), "medals", s.medals())));
         } else {
-            sign.text(MiniText.of(sign(plugin, "sign.pusher.playing", "medals", bought + banked, "won", banked)));
+            sign.text(MiniText.of(sign(plugin, "sign.pusher.playing", "medals", bought + banked, "won", banked,
+                    "tickets", Math.round(banked * s.ticketsPerMedal()))));
         }
         showReels();
     }
