@@ -82,6 +82,7 @@ final class HammerMachine extends Machine {
         model(plugin, at, "hammer_cabinet", new Vector3f(0, 2.1f, 0), 2, new Quaternionf());
         puck = model(plugin, at, "hammer_puck", new Vector3f(0, PUCK_LOW, RAIL_Z), 1, new Quaternionf());
         mallet = model(plugin, at, "hammer_mallet", new Vector3f(), 0, new Quaternionf());
+        mallet(0, 0);
         // Without the pack: a red base, a blue tower, a gold bell, a target on the step.
         plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 0.75f, (BACK + FRONT) / 2), new Vector3f(2 * HALF, 1.5f, FRONT - BACK));
         plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(0, 2.7f, -0.26f), new Vector3f(0.6f, 2.4f, 0.28f));
@@ -128,9 +129,16 @@ final class HammerMachine extends Machine {
         panel.text(MiniText.of(sign(plugin, "sign.hammer.idle", "price", plugin.format(plugin.settings().hammer().price())) + "\n" + best));
     }
 
-    /** The mallet, held in front of the pad, turned up by {@code lift} radians (0: its head down on the pad). */
+    /** The mallet's size: its head is about half a block across. */
+    private static final float MALLET = 1.25f;
+
+    /**
+     * The mallet, its handle pointing at the player and its head across the pad, turned up by {@code lift} radians about
+     * the handle's end (0: the head lying on the pad, as when it is left there).
+     */
     private void mallet(float lift, int ticks) {
-        glide(mallet, modelAt(new Vector3f(0, STEP + 0.18f, PAD_Z + 0.67f), 2.2f, new Quaternionf().rotationX(lift)), ticks);
+        Vector3f grip = new Vector3f(0, STEP + 0.05f + 0.13f * MALLET, PAD_Z + 0.67f * MALLET);
+        glide(mallet, modelAt(grip, MALLET, new Quaternionf().rotationX(lift)), ticks);
     }
 
     private void puck(float y, int ticks) {
@@ -196,7 +204,7 @@ final class HammerMachine extends Machine {
         target = r.nextInt(half + 1, Strike.CELLS - half - 1) + (zone % 2 == 0 ? 0.5 : 0);
         zoneFrom = (int) Math.round(target - (zone - 1) / 2);
         zoneTo = zoneFrom + (int) zone - 1;
-        mallet((float) Math.toRadians(75), 6);
+        mallet((float) Math.toRadians(105), 6);
         puck(PUCK_LOW, 8);
         panel.text(MiniText.of(sign(plugin, "sign.hammer.playing", "n", swing + 1, "of", SWINGS, "total", total)));
     }
@@ -327,7 +335,7 @@ final class HammerMachine extends Machine {
         long tickets = Tickets.forScore(total, s.ticketsPerPoint()) + bells * s.bellTickets();
         plugin.finish(Bukkit.getOfflinePlayer(player), GAME, total, tickets);
         player = null;
-        glide(mallet, modelAt(new Vector3f(), 0, new Quaternionf()), 0);
+        mallet(0, 6);
         if (spawned()) {
             World w = panel.getWorld();
             panel.text(MiniText.of(sign(plugin, "sign.hammer.over", "total", total, "bells", bells, "tickets", tickets)));
