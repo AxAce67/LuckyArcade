@@ -41,7 +41,7 @@ final class PusherMachine extends Machine {
     static final float PLATE_IN = (float) MedalTable.PLATE_IN, PLATE_OUT = (float) MedalTable.PLATE_OUT, PLATE_BACK = -0.85f;
     /** The top of the plate (it is 0.12 thick, a little over the table). */
     static final float PLATE_TOP = FIELD_Y + 0.13f;
-    static final float LAUNCHER_Y = 1.3f, LAUNCHER_Z = -0.78f, LAMP_Y = 1.2f, TRAY_Y = 0.42f, SCREEN_Y = 1.555f;
+    static final float LAUNCHER_Y = 1.3f, LAUNCHER_Z = -0.78f, TRAY_Y = 0.42f, SCREEN_Y = 1.555f;
     /** Where a dropped medal lands: on the plate, a little in front of the back wall. */
     static final float LAND_Z = -0.66f;
     /** How far to each side the launcher goes. */
@@ -64,9 +64,13 @@ final class PusherMachine extends Machine {
     private static final int REEL_STOP = 16, REEL_GAP = 9;
     /** No drop for this long with medals in hand: the game is cashed out. */
     private static final int IDLE_END = 20 * 90;
-    private static final String[] SYMBOL = {"<red><b>7</b>", "<yellow>★", "<aqua>◆", "<light_purple>♥", "<green>♣"};
+    /** The slot's symbols, dark enough to read on the cream reels. */
+    private static final String[] SYMBOL = {"<#d01828><b>7</b>", "<#e08a00>★", "<#1d5fd0>◆", "<#d0287a>♥", "<#178a35>♣"};
+    /** The screen (as in draw-pusher.py): the info line along its top, the reels' middles, the lamps' columns. */
+    private static final float INFO_Y = 1.662f, REEL_MID = 1.535f, LAMP_X = 0.45f, REEL_SCALE = 0.7f;
+    private static final float[] REEL_X = {-0.21f, 0, 0.21f};
+    private static final float[] LAMP_Y = {1.46f, 1.515f, 1.57f};
     private static final Display.Brightness ON = new Display.Brightness(15, 15);
-    private static final Display.Brightness OFF = new Display.Brightness(2, 0);
     private static final Vector3f PLAIN_MEDAL = new Vector3f(0.1f, 0.02f, 0.1f);
 
     private enum State { IDLE, PLAYING }
@@ -83,6 +87,7 @@ final class PusherMachine extends Machine {
     /** The medals won this game, lying in the tray until it is over. */
     private final ArrayDeque<Entity> tray = new ArrayDeque<>();
     private TextDisplay sign;
+    private final TextDisplay[] reelText = new TextDisplay[3];
     private State state = State.IDLE;
     private UUID player;
     private String playerName;
@@ -93,7 +98,7 @@ final class PusherMachine extends Machine {
     /** The slot: spins waiting, the one going (null when none) and how far along it is. */
     private int stock, spinAt;
     private Slot.Spin spin;
-    private final int[] reels = {0, 1, 2};
+    private final int[] reels = {0, 0, 0};
     /** Medals in the air, not on the table yet: the game isn't over while any are. */
     private int falling;
     private java.io.File saveFile;
@@ -164,9 +169,8 @@ final class PusherMachine extends Machine {
         plainPlate = plain(plugin, at, Material.IRON_BLOCK, plainPlateAt(plateZ()), new Vector3f(1.19f, 0.12f, 0.5f));
         for (MedalTable.Medal m : table.medals()) show(plugin, at, m);
         for (int l = 0; l < LAMPS; l++) {
-            float x = (l - (LAMPS - 1) / 2f) * 0.2f;
-            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(x, LAMP_Y, PLATE_BACK + 0.01f), new Vector3f(0.16f, 0.09f, 0.02f));
-            d.setBrightness(OFF);
+            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, lampAt(l), new Vector3f(0));
+            d.setBrightness(ON);
             lamps[l] = d;
         }
         showLamps();
@@ -175,14 +179,29 @@ final class PusherMachine extends Machine {
         marker = block(plugin, at, Material.LIME_STAINED_GLASS, new Vector3f(0, PLATE_TOP + 0.004f, LAND_Z), new Vector3f(0));
         marker.setBrightness(ON);
         // The screen on the back wall.
-        sign = text(plugin, at(w, 0, SCREEN_Y - 0.075f, PLATE_BACK + 0.012f), 0.22f);
-        sign.setBillboard(Display.Billboard.FIXED);
-        sign.setTransformation(item(new Vector3f(), 0.22f));
-        sign.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
-        sign.setLineWidth(210);
+        sign = screenText(plugin, at(w, 0, INFO_Y, PLATE_BACK + 0.012f), 0.15f);
+        sign.setLineWidth(400);
+        // The reels: one big symbol in each window (a text line is a quarter of a block high at scale 1).
+        for (int i = 0; i < 3; i++) {
+            reelText[i] = screenText(plugin, at(w, REEL_X[i], REEL_MID - 0.25f * REEL_SCALE / 2, PLATE_BACK + 0.012f), REEL_SCALE);
+        }
         showSign(plugin);
         if (task != null) task.cancel();
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(plugin), 1, 1);
+    }
+
+    /** A flat text on the screen, facing out, with no backdrop. */
+    private TextDisplay screenText(LuckyArcadePlugin plugin, Location where, float scale) {
+        TextDisplay t = text(plugin, where, scale);
+        t.setBillboard(Display.Billboard.FIXED);
+        t.setTransformation(item(new Vector3f(), scale));
+        t.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+        return t;
+    }
+
+    /** Where lamp {@code l} is: the first three up the left of the reels, the rest up the right. */
+    private static Vector3f lampAt(int l) {
+        return new Vector3f(l < 3 ? -LAMP_X : LAMP_X, LAMP_Y[l % 3], PLATE_BACK + 0.008f);
     }
 
     /** The plate's front now. */
@@ -197,6 +216,8 @@ final class PusherMachine extends Machine {
     /** Where a medal is shown: on the plate, on the table, or on top of other medals. */
     private static Vector3f where(MedalTable.Medal m) {
         float y = m.onPlate() ? PLATE_TOP : FIELD_Y + 0.006f + m.layer() * 0.018f;
+        // Each medal a hair higher or lower than its neighbours, so overlapping ones never lie in one plane and flicker.
+        y += (m.id % 5) * 0.0015f;
         return new Vector3f((float) m.x(), y, (float) m.z());
     }
 
@@ -229,8 +250,14 @@ final class PusherMachine extends Machine {
         if (state == State.IDLE) {
             sign.text(MiniText.of(sign(plugin, "sign.pusher.idle", "price", plugin.format(s.price()), "medals", s.medals())));
         } else {
-            String r = "<white>[ " + SYMBOL[reels[0]] + " <white>| " + SYMBOL[reels[1]] + " <white>| " + SYMBOL[reels[2]] + " <white>]";
-            sign.text(MiniText.of(r + "\n" + sign(plugin, "sign.pusher.playing", "medals", bought + banked, "won", banked)));
+            sign.text(MiniText.of(sign(plugin, "sign.pusher.playing", "medals", bought + banked, "won", banked)));
+        }
+        showReels();
+    }
+
+    private void showReels() {
+        for (int i = 0; i < 3; i++) {
+            if (reelText[i] != null && reelText[i].isValid()) reelText[i].text(MiniText.of(SYMBOL[reels[i]]));
         }
     }
 
@@ -493,7 +520,7 @@ final class PusherMachine extends Machine {
             }
         }
         if (changed && spinAt % 4 == 0) w.playSound(screen, Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 1.8f);
-        if (changed) showSign(plugin);
+        if (changed) showReels();
         if (spinAt < REEL_STOP + 2 * REEL_GAP + 6) return;
         Slot.Win win = spin.win();
         spin = null;
@@ -517,7 +544,7 @@ final class PusherMachine extends Machine {
     private void showLamps() {
         for (int l = 0; l < LAMPS; l++) {
             BlockDisplay d = lamps[l];
-            if (d != null && d.isValid()) d.setBrightness(l < stock ? ON : OFF);
+            if (d != null && d.isValid()) d.setTransformation(box(lampAt(l), l < stock ? new Vector3f(0.032f, 0.032f, 0.004f) : new Vector3f(0), null, 0));
         }
     }
 
@@ -646,6 +673,7 @@ final class PusherMachine extends Machine {
         plains.clear();
         sent.clear();
         sign = null;
+        java.util.Arrays.fill(reelText, null);
         launcherX = Float.NaN;
         java.util.Arrays.fill(lamps, null);
     }

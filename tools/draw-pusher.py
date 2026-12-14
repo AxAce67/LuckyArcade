@@ -1,5 +1,5 @@
 """Builds the medal pusher's models in the bundled resource pack: the cabinet (a base with the win tray, the table
-behind a glass front, side walls, a back wall with the chance lamps' strip, a roof and a marquee), the pusher plate,
+behind a glass front, side walls, a back wall with the slot's screen, a roof and a marquee), the pusher plate,
 the launcher that drops medals, and piles of one to four medals.
 
 Run from the repository root: python3 tools/draw-pusher.py
@@ -32,13 +32,17 @@ PLATE_BACK = -0.85  # the back wall's face; the plate slides out of it
 GLASS_Z = 0.48
 ROOF = (1.74, 1.82)
 MARQUEE = (1.82, 2.26)
-# On the back wall, bottom to top: the CHANCE lamps, the launcher's rail, the screen (a text display shows on it).
-LAMP_Y = 1.2
+# On the back wall, bottom to top: the launcher's rail, then the slot's screen.
 RAIL_Y = 1.33
 # The pocket slides on its own rail, under the launcher (as in PusherMachine.java).
 POCKET_Y = 1.1
 POCKET_Z = -0.72
-SCREEN = (1.42, 1.69)
+# The screen: a line of text along its top, three reel windows under it, and the CHANCE lamps (spins waiting) in a
+# column either side (as in PusherMachine.java).
+SCREEN = (1.40, 1.71)
+INFO = (1.655, 1.70)
+REEL_X, REEL_W, REEL_Y = (-0.21, 0, 0.21), 0.09, (1.425, 1.645)
+LAMP_X, LAMP_Y, LAMP_R = 0.45, (1.46, 1.515, 1.57), 0.018
 TRAY_Y = 0.42
 CAB_Y, CAB_Z = 1.2, -0.35
 
@@ -101,8 +105,9 @@ def table_art():
 
 
 def back_art():
-    """The back wall over the plate: a night sky with stars, a gold-framed strip for the CHANCE lamps with the word
-    over it, and a dark screen at the top."""
+    """The back wall over the plate: a night sky with stars and, at the top, the slot's screen: dark glass in a chrome
+    frame, an info band along its top, three cream reel windows in a gold frame, and three lamp sockets down either
+    side under the word CHANCE."""
     w, h = 2 * (HALF - WALL), ROOF[0] - FIELD_Y
     img, d, (pw, ph), uv = picture(w, h, 512)
     for y in range(int(ph)):
@@ -116,18 +121,36 @@ def back_art():
     def py(y):
         return (ROOF[0] - y) * sx
 
-    stars(d, (10, py(RAIL_Y - 0.02), pw - 10, py(LAMP_Y + 0.1)), (255, 255, 255, 160), 10, 5, (2, 4))
-    # The lamps' strip.
-    d.rounded_rectangle([px(-FIELD_HALF), py(LAMP_Y + 0.07), px(FIELD_HALF), py(LAMP_Y - 0.07)], radius=8,
-                        fill=(30, 20, 10, 255), outline=GOLD + (255,), width=4)
-    f = font(int(sx * 0.045))
-    # The lamps count the spins waiting: SLOT either side of the strip.
-    for x0, anchor in ((px(-FIELD_HALF) - 6, "rm"), (px(FIELD_HALF) + 6, "lm")):
-        d.text((x0, py(LAMP_Y)), "SLOT", font=f, fill=GOLD + (255,), anchor=anchor)
-    # The screen: dark glass in a chrome frame.
-    d.rounded_rectangle([px(-0.56), py(SCREEN[1]), px(0.56), py(SCREEN[0])], radius=10, fill=(8, 10, 20, 255),
-                        outline=(200, 205, 220, 255), width=5)
-    d.rectangle([px(-0.52), py(SCREEN[1] - 0.03), px(0.52), py(SCREEN[1] - 0.06)], fill=(40, 60, 120, 120))
+    stars(d, (10, py(SCREEN[0] - 0.04), pw - 10, ph - 10), (255, 255, 255, 160), 16, 5, (2, 4))
+    # The screen.
+    d.rounded_rectangle([px(-0.6), py(SCREEN[1]), px(0.6), py(SCREEN[0])], radius=12, fill=(10, 8, 30, 255),
+                        outline=(210, 215, 230, 255), width=6)
+    d.rounded_rectangle([px(-0.6) + 6, py(SCREEN[1]) + 6, px(0.6) - 6, py(SCREEN[0]) - 6], radius=8,
+                        outline=PINK + (255,), width=2)
+    # The info band.
+    d.rectangle([px(-0.55), py(INFO[1]), px(0.55), py(INFO[0])], fill=(30, 24, 70, 255))
+    # The reels: a gold frame round three cream windows, shaded top and bottom like turning drums.
+    d.rounded_rectangle([px(REEL_X[0] - REEL_W - 0.025), py(REEL_Y[1] + 0.008), px(REEL_X[2] + REEL_W + 0.025),
+                         py(REEL_Y[0] - 0.008)], radius=8, fill=GOLD_DARK + (255,), outline=GOLD + (255,), width=4)
+    for x in REEL_X:
+        x0, x1 = px(x - REEL_W), px(x + REEL_W)
+        y0, y1 = py(REEL_Y[1]), py(REEL_Y[0])
+        for y in range(int(y0), int(y1) + 1):
+            t = (y - y0) / (y1 - y0)
+            k = 1 - 0.45 * (2 * t - 1) ** 2  # brightest in the middle
+            d.line([(x0, y), (x1, y)], fill=(int(250 * k), int(244 * k), int(225 * k), 255))
+        # A thin red line across the middle: where the symbols stop.
+        mid = py((REEL_Y[0] + REEL_Y[1]) / 2)
+        d.line([(x0, mid), (x0 + 8, mid)], fill=(220, 40, 60, 255), width=3)
+        d.line([(x1 - 8, mid), (x1, mid)], fill=(220, 40, 60, 255), width=3)
+    # The CHANCE lamps' sockets, three down either side.
+    f = font(int(sx * 0.032))
+    for side in (-1, 1):
+        cx = px(side * LAMP_X)
+        d.text((cx, py(LAMP_Y[-1] + 0.05)), "CHANCE", font=f, fill=GOLD + (255,), anchor="mm")
+        for y in LAMP_Y:
+            r = (LAMP_R + 0.008) * sx
+            d.ellipse([cx - r, py(y) - r, cx + r, py(y) + r], fill=(60, 40, 10, 255), outline=GOLD + (255,), width=3)
     return img, uv
 
 
@@ -350,8 +373,9 @@ def pile(n):
     r = 0.068
     for k in range(n):
         x, y, z = spots[k]
-        for wx, wz in ((r, r * 0.62), (r * 0.62, r)):
-            m.box(x - wx, y, z - wz, x + wx, y + 0.018, z + wz, edge, faces={"up": coin, "down": coin})
+        # The second box is a little thinner, so the two tops never lie in one plane (they would flicker).
+        for wx, wz, t in ((r, r * 0.62, 0), (r * 0.62, r, 0.003)):
+            m.box(x - wx, y + t, z - wz, x + wx, y + 0.018 - t, z + wz, edge, faces={"up": coin, "down": coin})
     m.save("pusher_pile_%d" % n)
 
 
