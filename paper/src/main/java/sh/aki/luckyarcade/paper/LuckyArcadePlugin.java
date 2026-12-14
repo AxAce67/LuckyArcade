@@ -146,7 +146,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     }
 
     /** Gives back the money for a go that never started (the machine went away first). */
-    void refund(Player p, long price) {
+    void refund(OfflinePlayer p, long price) {
         if (money != null && price > 0 && !money.give(p, price)) getLogger().severe("Could not give " + p.getName() + " back " + price);
     }
 
@@ -216,6 +216,8 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     public void onClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
         e.setCancelled(true);
+        // A double click comes as two clicks, a plain one and then this: counted once, or a prize would be bought twice.
+        if (e.getClick() == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK) return;
         if (e.getClickedInventory() == e.getView().getTopInventory()) menu.click(e.getSlot(), e.getClick());
     }
 
@@ -227,6 +229,19 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent e) {
         if (e.getInventory().getHolder(false) instanceof Menu menu) menu.close();
+    }
+
+    /** Prizes won while they were away. */
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        var held = book.takeHeld(p);
+        if (held.isEmpty()) return;
+        for (ItemStack item : held) {
+            give(p, item);
+            lang.send(p, "crane.won", Lang.tag("prize", CraneMachine.name(item)));
+        }
+        Bukkit.getScheduler().runTaskLater(this, book::save, 20);
     }
 
     @EventHandler

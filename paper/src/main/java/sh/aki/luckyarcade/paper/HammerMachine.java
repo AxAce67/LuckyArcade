@@ -209,12 +209,18 @@ final class HammerMachine extends Machine {
         panel.text(MiniText.of(sign(plugin, "sign.hammer.playing", "n", swing + 1, "of", SWINGS, "total", total)));
     }
 
+    /** Where the marker is now, or {@code back} ticks ago. */
+    private double marker(int back) {
+        return Strike.marker(Math.max(0, tickNo - aimSince - back), SPEED[Math.min(swing, SPEED.length - 1)]);
+    }
+
     private double marker() {
-        return Strike.marker(tickNo - aimSince, SPEED[Math.min(swing, SPEED.length - 1)]);
+        return marker(0);
     }
 
     private void strike(LuckyArcadePlugin plugin, Player p) {
-        double at = marker();
+        // Where the player saw the marker when they clicked.
+        double at = marker(lag(p));
         double power = Strike.power(at, target, ZONE[Math.min(swing, ZONE.length - 1)]);
         boolean critical = p.getFallDistance() > 0.05f && !p.isFlying() && !p.isInsideVehicle();
         int points = Strike.points(power, critical);
@@ -298,7 +304,14 @@ final class HammerMachine extends Machine {
                 for (int k = 0; k < LAMPS; k++) lamp(k, false);
                 World w = panel.getWorld();
                 Player p = Bukkit.getPlayer(player);
-                if (p == null || !p.getWorld().equals(w) || p.getLocation().distanceSquared(base(w)) > 6 * 6) end(plugin);
+                if (p == null || !p.getWorld().equals(w) || p.getLocation().distanceSquared(base(w)) > 6 * 6) {
+                    end(plugin);
+                } else if (tickNo - aimSince > 20 * 15) {
+                    // Too long without a swing: it counts as a miss.
+                    swing++;
+                    if (swing >= SWINGS) end(plugin);
+                    else aim(plugin);
+                }
             }
             case FLYING -> {
                 // Lamps light up to where the puck is.

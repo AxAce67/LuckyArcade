@@ -282,9 +282,8 @@ final class HockeyMachine extends Machine {
         for (int k = 0; k < 2; k++) {
             if (players[k] == null) continue;
             if (!started) {
-                // Left before it began: the money back.
-                Player p = Bukkit.getPlayer(players[k]);
-                if (p != null) plugin.refund(p, s.price());
+                // Left before it began: the money back (even to one who has logged out).
+                plugin.refund(Bukkit.getOfflinePlayer(players[k]), s.price());
                 continue;
             }
             long tickets = Math.round(goals[k] * s.ticketsPerGoal()) + (winner == k ? s.winTickets() : 0);

@@ -185,12 +185,18 @@ final class PunchMachine extends Machine {
         sign.text(MiniText.of(sign(plugin, "sign.punch.playing", "n", punch + 1, "of", PUNCHES, "total", total)));
     }
 
+    /** The meter now, or {@code back} ticks ago. */
+    private double level(int back) {
+        return Power.level(Math.max(0, tickNo - readySince - back), PERIOD[Math.min(punch, PERIOD.length - 1)]);
+    }
+
     private double level() {
-        return Power.level(tickNo - readySince, PERIOD[Math.min(punch, PERIOD.length - 1)]);
+        return level(0);
     }
 
     private void punch(LuckyArcadePlugin plugin, Player p) {
-        double level = level();
+        // Where the player saw the meter when they punched.
+        double level = level(lag(p));
         // A jump's critical hit: coming down, as Minecraft counts one.
         boolean critical = p.getFallDistance() > 0.05f && !p.isFlying() && !p.isInsideVehicle();
         boolean sprinting = p.isSprinting();

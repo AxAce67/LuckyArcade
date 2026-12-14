@@ -322,7 +322,8 @@ final class ShootingGallery extends Machine {
         boolean sideways = facing % 180 != 0;
         for (Target t : targets) {
             if (t.downUntil > now) continue;
-            Location c = at(w, t.x, ROW_Y[t.row], LANE_Z);
+            // Where the player saw it when they shot: their lag, and the tick or two the glide trails behind.
+            Location c = at(w, position(t, tick - lag(p) - 1), ROW_Y[t.row], LANE_Z);
             double half = t.size() / 2;
             double[] h = sideways ? new double[] {0.05, half, half} : new double[] {half, half, 0.05};
             double along = Aim.hit(o, dir, new double[] {c.getX(), c.getY(), c.getZ()}, h);

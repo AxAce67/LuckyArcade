@@ -21,6 +21,25 @@ class MachinesTest {
     }
 
     @Test
+    void stackerStopsWhereThePlayerSawIt() {
+        Stacker s = new Stacker(new Random(1), 0);
+        // Run the row a while, noting where it was each tick.
+        int[] seen = new int[40];
+        for (int t = 0; t < seen.length; t++) {
+            s.tick();
+            for (int c = 0; c < Stacker.COLS; c++) {
+                if (s.on(0, c)) {
+                    seen[t] = c;
+                    break;
+                }
+            }
+        }
+        // Stopped 3 ticks late: judged where it was 3 ticks before.
+        int was = seen[seen.length - 1 - 3];
+        assertEquals(0b111 << was, s.stop(3).kept());
+    }
+
+    @Test
     void stackerCutsOverhangAndLoses() {
         Stacker s = new Stacker(new Random(1), 0);
         s.at(0);

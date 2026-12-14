@@ -660,6 +660,13 @@ final class PusherMachine extends Machine {
     }
 
     @Override
+    void removed(LuckyArcadePlugin plugin) {
+        java.io.File f = new java.io.File(plugin.getDataFolder(), "pusher/" + id + ".txt");
+        if (f.isFile() && !f.delete()) plugin.getLogger().warning("Could not delete " + f);
+        table = null;
+    }
+
+    @Override
     boolean playing(Player p) {
         return p.getUniqueId().equals(player) && state == State.PLAYING;
     }

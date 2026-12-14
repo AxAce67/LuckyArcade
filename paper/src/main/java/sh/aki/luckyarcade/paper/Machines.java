@@ -157,6 +157,7 @@ final class Machines implements Listener {
         if (machines.remove(t.id) == null) return false;
         t.finish(plugin);
         t.despawn();
+        t.removed(plugin);
         World w = Bukkit.getWorld(t.world);
         if (w != null) t.clearBarriers(w);
         save();

@@ -33,6 +33,8 @@ final class TicketBook {
         final Map<String, Long> weekBest = new HashMap<>();
         final Map<String, Long> plays = new HashMap<>();
         String week = "";
+        /** Prizes won while away (the crane finishing a go after they left), given when they are next on. */
+        final List<org.bukkit.inventory.ItemStack> held = new ArrayList<>();
     }
 
     TicketBook(File file, Logger log) {
@@ -53,6 +55,9 @@ final class TicketBook {
                 read(s.getConfigurationSection("best"), a.best);
                 read(s.getConfigurationSection("week-best"), a.weekBest);
                 read(s.getConfigurationSection("plays"), a.plays);
+                for (Object o : s.getList("held", List.of())) {
+                    if (o instanceof org.bukkit.inventory.ItemStack item) a.held.add(item);
+                }
                 accounts.put(UUID.fromString(key), a);
             } catch (IllegalArgumentException e) {
                 log.warning("Skipping a bad player in players.yml: " + key);
@@ -96,6 +101,22 @@ final class TicketBook {
         a.tickets -= n;
         dirty = true;
         return true;
+    }
+
+    /** Keeps a prize for a player who is not on. */
+    void hold(OfflinePlayer p, org.bukkit.inventory.ItemStack item) {
+        account(p).held.add(item.clone());
+        dirty = true;
+    }
+
+    /** The prizes kept for a player, taken out of the book. */
+    List<org.bukkit.inventory.ItemStack> takeHeld(OfflinePlayer p) {
+        Account a = accounts.get(p.getUniqueId());
+        if (a == null || a.held.isEmpty()) return List.of();
+        List<org.bukkit.inventory.ItemStack> out = new ArrayList<>(a.held);
+        a.held.clear();
+        dirty = true;
+        return out;
     }
 
     void set(OfflinePlayer p, long n) {
@@ -154,6 +175,7 @@ final class TicketBook {
             a.best.forEach((g, v) -> yaml.set(k + ".best." + g, v));
             a.weekBest.forEach((g, v) -> yaml.set(k + ".week-best." + g, v));
             a.plays.forEach((g, v) -> yaml.set(k + ".plays." + g, v));
+            if (!a.held.isEmpty()) yaml.set(k + ".held", new ArrayList<>(a.held));
         }
         try {
             File tmp = new File(file.getParentFile(), file.getName() + ".tmp");

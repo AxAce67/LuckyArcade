@@ -24,6 +24,9 @@ public final class Stacker {
     private Phase phase = Phase.MOVING;
     private int row, width = 3, pos, dir = 1, wait;
     private int height;
+    /** Where the sliding row was on each of the last ticks of this row, the latest last (for {@link #stop(int)}). */
+    private final int[] past = new int[16];
+    private int pastN;
 
     /** {@code minorRow}: how many rows up the minor prize is (1-based, as it is shown); 0 for none. */
     public Stacker(Random random, int minorRow) {
@@ -36,19 +39,33 @@ public final class Stacker {
     /** One tick: the sliding row steps when its time comes. Returns whether it moved. */
     public boolean tick() {
         if (phase != Phase.MOVING) return false;
-        if (--wait > 0) return false;
-        wait = PACE[row];
-        // Bounce off the sides: the run's last lamp touches the edge, then it turns.
-        if (pos + dir < 0 || pos + dir + width > COLS) dir = -dir;
-        pos += dir;
-        return true;
+        boolean moved = false;
+        if (--wait <= 0) {
+            wait = PACE[row];
+            // Bounce off the sides: the run's last lamp touches the edge, then it turns.
+            if (pos + dir < 0 || pos + dir + width > COLS) dir = -dir;
+            pos += dir;
+            moved = true;
+        }
+        past[pastN++ % past.length] = pos;
+        return moved;
     }
 
     /** Stops the sliding row where it is. */
     public Stop stop() {
+        return stop(0);
+    }
+
+    /**
+     * Stops the sliding row where it was {@code ticksAgo} ticks ago (no further back than this row's start): where the
+     * player saw it when they pressed.
+     */
+    public Stop stop(int ticksAgo) {
         if (phase != Phase.MOVING) return null;
+        int back = Math.min(Math.max(0, ticksAgo), Math.min(pastN, past.length) - 1);
+        int at = back <= 0 ? pos : past[(pastN - 1 - back) % past.length];
         int kept = 0, fell = 0;
-        for (int c = pos; c < pos + width; c++) {
+        for (int c = at; c < at + width; c++) {
             boolean held = row == 0 || lit[row - 1][c];
             if (held) {
                 kept |= 1 << c;
@@ -80,6 +97,7 @@ public final class Stacker {
             dir = 1;
         }
         wait = PACE[row] + 4;
+        pastN = 0;
         phase = minor > 0 && height == minor ? Phase.CHOICE : Phase.MOVING;
         return new Stop(stopped, kept, fell, phase);
     }

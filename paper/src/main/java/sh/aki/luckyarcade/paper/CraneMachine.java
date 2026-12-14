@@ -422,6 +422,8 @@ final class CraneMachine extends Machine {
             return;
         }
         if (!plugin.charge(p, plugin.settings().crane().price())) return;
+        won.clear();
+        slippedThisGo = false;
         player = p.getUniqueId();
         playerName = p.getName();
         state = State.RIGHT;
@@ -705,6 +707,9 @@ final class CraneMachine extends Machine {
                     if (p != null) {
                         LuckyArcadePlugin.give(p, won.item());
                         plugin.lang().send(p, "crane.won", Lang.tag("prize", name(won.item())));
+                    } else {
+                        // Gone before the claw came back: kept for when they are next on.
+                        plugin.book().hold(off, won.item());
                     }
                 } else {
                     plugin.book().give(off, won.tickets());
@@ -725,14 +730,15 @@ final class CraneMachine extends Machine {
         return item.getAmount() > 1 ? n.append(Component.text(" ×" + item.getAmount())) : n;
     }
 
-    /** A go cut short (the machine going away, the server stopping): nothing won, the player free again. */
+    /** A go cut short (the machine going away, the server stopping): what is in the chute is won, the player free again. */
     @Override
     void finish(LuckyArcadePlugin plugin) {
         if (task != null) task.cancel();
         task = null;
         if (state == State.IDLE) return;
         go++;
-        settle(plugin, List.of(), false);
+        // What already fell into the chute is theirs.
+        settle(plugin, List.copyOf(won), slippedThisGo);
     }
 
     /** The player gone: no more presses come, so the claw stops, then goes back and comes down by itself. */

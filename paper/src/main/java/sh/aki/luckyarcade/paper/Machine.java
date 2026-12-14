@@ -79,6 +79,17 @@ abstract class Machine {
         return false;
     }
 
+    /** Taken away for good (after its entities are gone): drop anything kept for it on disk. */
+    void removed(LuckyArcadePlugin plugin) {}
+
+    /**
+     * How many ticks behind the player sees the game: what the server sent takes half their ping to arrive, and their
+     * click half to come back. A timed press is judged by what they saw then (at most 6 ticks back).
+     */
+    static int lag(Player p) {
+        return Math.max(0, Math.min(6, Math.round(p.getPing() / 50f)));
+    }
+
     /** Forgets references to the entities once they are removed. */
     protected void cleared() {}
 

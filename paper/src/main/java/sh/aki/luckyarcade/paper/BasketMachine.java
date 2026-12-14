@@ -60,6 +60,9 @@ final class BasketMachine extends Machine {
 
     private enum State { IDLE, PLAYING, OVER }
 
+    /** After the buzzer, how long a ball still in the air may take to go in. */
+    private static final int BUZZER_GRACE = 50;
+
     private static final class Ball {
         final Vector3f p;
         final Vector3f v;
@@ -198,9 +201,17 @@ final class BasketMachine extends Machine {
             return;
         }
         Player p = Bukkit.getPlayer(player);
-        if (p == null || !p.getWorld().equals(w) || p.getLocation().distanceSquared(at(w, 0, 0, FRONT + 1)) > 3.5 * 3.5 || now >= endTick) {
+        if (p == null || !p.getWorld().equals(w) || p.getLocation().distanceSquared(at(w, 0, 0, FRONT + 1)) > 3.5 * 3.5) {
             end(plugin);
             return;
+        }
+        if (now >= endTick) {
+            // The buzzer: no more throws, but a ball already in the air still counts if it goes in.
+            boolean inAir = balls.stream().anyMatch(b -> !b.rolling && !b.scored);
+            if (!inAir || now >= endTick + BUZZER_GRACE) {
+                end(plugin);
+                return;
+            }
         }
         if (now >= slideFrom && !slideTold) {
             slideTold = true;
@@ -279,7 +290,7 @@ final class BasketMachine extends Machine {
     void throwBall(LuckyArcadePlugin plugin, Player p) {
         if (!playing(p)) return;
         int now = Bukkit.getCurrentTick();
-        if (now - lastThrow < RELOAD) return;
+        if (now - lastThrow < RELOAD || now >= endTick) return;
         lastThrow = now;
         double[][] eye = eyeInFrame(p);
         Vector3f d = new Vector3f((float) eye[1][0], (float) eye[1][1], (float) eye[1][2]).normalize();

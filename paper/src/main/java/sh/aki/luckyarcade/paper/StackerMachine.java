@@ -47,6 +47,9 @@ final class StackerMachine extends Machine {
     /** Lamps blinking as they fall away: until this tick, then dark. */
     private int fallMask, fallRow = -1, fallUntil;
     private int lastPress, idleTick;
+    /** When the minor-prize choice came up: clicks just after (still stopping rows) don't count as a choice. */
+    private int choiceSince;
+    private static final int CHOICE_GUARD = 12;
     private BukkitTask task;
 
     StackerMachine(UUID id, String world, int x, int y, int z, int facing) {
@@ -129,23 +132,45 @@ final class StackerMachine extends Machine {
         if (d != null && d.isValid()) d.setBrightness(on ? ON : OFF);
     }
 
+    /** Which button a click was on: the take button, the stop button, or neither (the board). */
+    private enum Aimed { TAKE, STOP, NONE }
+
+    private Aimed aimed(Entity part) {
+        if (part == null) return Aimed.NONE;
+        if (near(part, TAKE_X)) return Aimed.TAKE;
+        if (near(part, STOP_X)) return Aimed.STOP;
+        return Aimed.NONE;
+    }
+
     @Override
     void use(LuckyArcadePlugin plugin, Player p, Entity part) {
-        press(plugin, p, part);
+        press(plugin, p, aimed(part));
     }
 
     /** A left-click plays (stops the row) but never starts a paid game: one just after a round would start another. */
     @Override
     void hit(LuckyArcadePlugin plugin, Player p, Entity part) {
-        if (state == State.PLAYING) press(plugin, p, part);
+        if (state == State.PLAYING) press(plugin, p, aimed(part));
     }
 
+    /** From above, a click lands on the barrier round the cabinet: find the button from the eye. */
     @Override
     void clickBlock(LuckyArcadePlugin plugin, Player p) {
-        press(plugin, p, null);
+        double[][] eye = eyeInFrame(p);
+        Aimed best = Aimed.NONE;
+        double nearest = 5;
+        for (Aimed a : new Aimed[] {Aimed.STOP, Aimed.TAKE}) {
+            float x = a == Aimed.TAKE ? TAKE_X : STOP_X;
+            double along = sh.aki.luckyarcade.core.Aim.hit(eye[0], eye[1], new double[] {x, SHELF, BUTTON_Z}, new double[] {0.13, 0.08, 0.13});
+            if (along >= 0 && along < nearest) {
+                nearest = along;
+                best = a;
+            }
+        }
+        press(plugin, p, best);
     }
 
-    private void press(LuckyArcadePlugin plugin, Player p, Entity part) {
+    private void press(LuckyArcadePlugin plugin, Player p, Aimed aimed) {
         if (state != State.PLAYING) {
             start(plugin, p);
             return;
@@ -160,7 +185,9 @@ final class StackerMachine extends Machine {
         lastPress = now;
         World w = sign.getWorld();
         if (game.phase() == Stacker.Phase.CHOICE) {
-            boolean take = part != null && near(part, TAKE_X);
+            // Only a deliberate press of a button chooses: not clicks still coming from stopping the row, nor the board.
+            if (now - choiceSince < CHOICE_GUARD || aimed == Aimed.NONE) return;
+            boolean take = aimed == Aimed.TAKE;
             pushButton(plugin, take ? takeButton : stopButton, take ? TAKE_X : STOP_X);
             if (take) {
                 game.take();
@@ -174,7 +201,7 @@ final class StackerMachine extends Machine {
             return;
         }
         pushButton(plugin, stopButton, STOP_X);
-        Stacker.Stop stop = game.stop();
+        Stacker.Stop stop = game.stop(lag(p));
         if (stop == null) return;
         Location lampAt = at(w, 0, GRID_Y + (stop.row() + 0.5f) * CELL, FRONT + 0.1f);
         if (stop.fell() != 0) {
@@ -190,6 +217,7 @@ final class StackerMachine extends Machine {
             }
             case WON -> end(plugin);
             case CHOICE -> {
+                choiceSince = now;
                 w.playSound(lampAt, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.2f);
                 w.spawnParticle(Particle.WAX_OFF, lampAt, 10, 0.3, 0.05, 0.05, 0.1);
                 sign.text(MiniText.of(sign(plugin, "sign.stacker.choice", "tickets", tickets(plugin, true))));
