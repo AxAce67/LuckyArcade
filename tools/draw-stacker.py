@@ -124,16 +124,31 @@ def front_art():
     for y in range(int(ph)):
         k = 1.15 - 0.4 * y / ph
         d.line([(0, y), (pw, y)], fill=tuple(min(255, int(c * k)) for c in BODY) + (255,))
-    rnd = random.Random(8)
-    for _ in range(26):
-        s = rnd.uniform(8, 22)
-        x, y = rnd.uniform(0, pw - s), rnd.uniform(ph * 0.08, ph * 0.75)
-        col = rnd.choice((CYAN, PINK, YELLOW, GREEN))
-        d.rectangle([x, y, x + s, y + s], outline=col + (170,), width=2)
     sx = pw / w
+    # A tower of lit blocks on the left, narrowing as it climbs, a crown on top: what the game is about.
+    s = int(ph * 0.075)
+    cols = (CYAN, CYAN, GREEN, GREEN, YELLOW, YELLOW, PINK)
+    for r, n in enumerate((3, 3, 2, 2, 2, 1, 1)):
+        y = ph * 0.88 - (r + 1) * s
+        for k in range(n):
+            x = pw * 0.12 + k * s + (3 - n) * s / 2
+            d.rounded_rectangle([x + 2, y + 2, x + s - 2, y + s - 2], radius=4, fill=cols[r] + (255,))
+            d.rectangle([x + 6, y + 6, x + s - 10, y + 10], fill=(255, 255, 255, 110))
+    cx, cy = pw * 0.12 + 1.5 * s, ph * 0.88 - 7 * s - 22
+    d.polygon([(cx - 18, cy + 18), (cx - 18, cy - 4), (cx - 9, cy + 6), (cx, cy - 12), (cx + 9, cy + 6), (cx + 18, cy - 4),
+               (cx + 18, cy + 18)], fill=YELLOW + (255,))
+    # The words, beside it.
+    f = font(int(ph * 0.08))
+    d.text((pw * 0.33, ph * 0.3), "STACK TO", font=f, fill=(255, 255, 255, 255))
+    d.text((pw * 0.33, ph * 0.4), "THE TOP!", font=f, fill=YELLOW + (255,), stroke_width=2, stroke_fill=(150, 90, 0, 255))
+    f2 = font(int(ph * 0.045))
+    d.text((pw * 0.62, ph * 0.3), "YELLOW ROW", font=f2, fill=YELLOW + (255,))
+    d.text((pw * 0.62, ph * 0.36), "= MINOR PRIZE", font=f2, fill=(255, 255, 255, 255))
+    d.text((pw * 0.62, ph * 0.45), "PINK ROW", font=f2, fill=PINK + (255,))
+    d.text((pw * 0.62, ph * 0.51), "= MAJOR PRIZE", font=f2, fill=(255, 255, 255, 255))
     # The ticket mouth, low and to the right.
     x0, x1 = (0.15 + HALF) * sx, (0.5 + HALF) * sx
-    y0, y1 = (SHELF[0] - 0.42) * sx, (SHELF[0] - 0.3) * sx
+    y0, y1 = (SHELF[0] - 0.27) * sx, (SHELF[0] - 0.15) * sx
     d.rounded_rectangle([x0 - 6, y0 - 6, x1 + 6, y1 + 6], radius=6, fill=(190, 192, 200, 255))
     d.rectangle([x0, y0, x1, y1], fill=(10, 10, 14, 255))
     f = font(18)
@@ -214,6 +229,8 @@ def cabinet():
     # Neon down the front edges.
     for x in (-HALF - 0.005, HALF - 0.025):
         m.box(x, SHELF[1], FRONT, x + 0.03, MARQUEE[0], FRONT + 0.03, cyan)
+    for x in (-HALF - 0.005, HALF - 0.025):
+        m.box(x, 0.08, BACK - 0.005, x + 0.03, MARQUEE[0], BACK + 0.025, pink)
     # The shelf with the buttons, a pink strip along its front.
     m.box(-HALF, SHELF[0], FRONT - 0.02, HALF, SHELF[1], SHELF_Z, body, faces={"up": (shelf, shelf_uv)})
     m.box(-HALF, SHELF[0] - 0.02, SHELF_Z, HALF, SHELF[0] + 0.02, SHELF_Z + 0.01, pink)
@@ -234,9 +251,10 @@ def button(name, colour, r):
     m = Model(16)
     cap = m.t("cap", tex("stack_" + name, gloss(colour, 16, 6)))
     ring = m.t("ring", tex("stack_chrome", chrome(32)))
-    m.box(-r - 0.015, 0, -r - 0.015, r + 0.015, 0.02, r + 0.015, ring)
-    m.box(-r, 0.02, -r, r, 0.07, r, cap)
-    m.box(-r * 0.7, 0.07, -r * 0.7, r * 0.7, 0.09, r * 0.7, cap)
+    # Each layer is two boxes crossed (an octagon), so it reads as round.
+    for (rr, y0, y1, t) in ((r + 0.015, 0, 0.02, ring), (r, 0.02, 0.07, cap), (r * 0.7, 0.07, 0.09, cap)):
+        for wx, wz in ((rr, rr * 0.62), (rr * 0.62, rr)):
+            m.box(-wx, y0, -wz, wx, y1, wz, t)
     m.save("stack_button_" + name)
 
 
