@@ -151,9 +151,10 @@ def mallet():
     head = m.t("head", tex("hammer_head", gloss(RED, 16, 9)))
     band = m.t("band", tex("hammer_chrome", chrome(32)))
     m.box(-0.025, -0.025, -0.62, 0.025, 0.025, 0.05, wood)
-    m.box(-0.2, -0.13, -0.78, 0.2, 0.13, -0.56, head)
-    for x in (-0.21, 0.15):
-        m.box(x, -0.14, -0.79, x + 0.06, 0.14, -0.55, band)
+    # The head stands across the handle, its ends the striking faces: the bottom one comes down on the pad.
+    m.box(-0.13, -0.2, -0.78, 0.13, 0.2, -0.56, head)
+    for y in (-0.21, 0.15):
+        m.box(-0.14, y, -0.79, 0.14, y + 0.06, -0.55, band)
     m.save("hammer_mallet")
 
 

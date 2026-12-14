@@ -137,7 +137,7 @@ final class HammerMachine extends Machine {
      * the handle's end (0: the head lying on the pad, as when it is left there).
      */
     private void mallet(float lift, int ticks) {
-        Vector3f grip = new Vector3f(0, STEP + 0.05f + 0.13f * MALLET, PAD_Z + 0.67f * MALLET);
+        Vector3f grip = new Vector3f(0, STEP + 0.05f + 0.21f * MALLET, PAD_Z + 0.67f * MALLET);
         glide(mallet, modelAt(grip, MALLET, new Quaternionf().rotationX(lift)), ticks);
     }
 
@@ -204,7 +204,7 @@ final class HammerMachine extends Machine {
         target = r.nextInt(half + 1, Strike.CELLS - half - 1) + (zone % 2 == 0 ? 0.5 : 0);
         zoneFrom = (int) Math.round(target - (zone - 1) / 2);
         zoneTo = zoneFrom + (int) zone - 1;
-        mallet((float) Math.toRadians(55), 6);
+        mallet((float) Math.toRadians(120), 6);
         puck(PUCK_LOW, 8);
         panel.text(MiniText.of(sign(plugin, "sign.hammer.playing", "n", swing + 1, "of", SWINGS, "total", total)));
     }
