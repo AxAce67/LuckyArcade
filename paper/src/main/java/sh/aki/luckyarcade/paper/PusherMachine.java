@@ -41,6 +41,8 @@ final class PusherMachine extends Machine {
     /** A stroke of the plate, out and back, in ticks. */
     private static final int STROKE = 40;
     private static final int DROP_EVERY = 6;
+    /** Ticks into the plate's stroke when its front meets the medals lying just in front of it. */
+    private static final int CONTACT = 5;
     /** The pocket: its height and depth under the launcher, how far it slides each way, and how long a trip takes. */
     static final float POCKET_Y = 1.1f, POCKET_Z = -0.72f, POCKET_SWING = 0.5f;
     private static final int POCKET_PERIOD = 70;
@@ -194,13 +196,35 @@ final class PusherMachine extends Machine {
 
     /** The piles as the table stands; only what changed is sent. */
     private void showTable(LuckyArcadePlugin plugin) {
+        showTable(plugin, false);
+    }
+
+    /**
+     * The piles as the table stands; only what changed is sent. With {@code shoved} (just after the plate's push), a pile
+     * that grew is shown sliding into place from behind, and the row on the plate's front is put back where it rests.
+     */
+    private void showTable(LuckyArcadePlugin plugin, boolean shoved) {
         for (int row = 0; row < Pusher.ROWS; row++) {
             for (int l = 0; l < Pusher.LANES; l++) {
                 int n = Math.min(4, table.coins(row, l));
-                if (shown[row][l] == n) continue;
-                shown[row][l] = n;
                 ItemDisplay d = piles[row][l];
-                if (d != null && d.isValid()) d.setItemStack(n == 0 ? new ItemStack(Material.AIR) : plugin.model("pusher_pile_" + n));
+                if (shoved && row == 0 && d != null && d.isValid()) {
+                    // It rode forward on the plate's front; its medals are in row 1 now, so it goes back, empty.
+                    d.setInterpolationDuration(0);
+                    d.setTransformation(modelAt(cell(0, l), 1, spins[0][l]));
+                }
+                if (shown[row][l] == n) continue;
+                boolean grew = n > shown[row][l];
+                shown[row][l] = n;
+                if (d != null && d.isValid()) {
+                    d.setItemStack(n == 0 ? new ItemStack(Material.AIR) : plugin.model("pusher_pile_" + n));
+                    if (shoved && grew && row > 0) {
+                        int r0 = row, l0 = l;
+                        d.setInterpolationDuration(0);
+                        d.setTransformation(modelAt(new Vector3f(cell(row, l)).add(0, 0, -0.06f), 1, spins[row][l]));
+                        later(plugin, () -> glide(d, modelAt(cell(r0, l0), 1, spins[r0][l0]), 5), 2);
+                    }
+                }
                 BlockDisplay b = plainPiles[row][l];
                 if (b != null && b.isValid()) {
                     Vector3f c = cell(row, l);
@@ -399,10 +423,18 @@ final class PusherMachine extends Machine {
         // The plate: out over the first half of the stroke, back over the second. The shove counts at the front.
         int phase = tickNo % STROKE;
         if (phase == 0) movePlate(PLATE_OUT, STROKE / 2);
+        // Once the plate's front reaches the medals lying in front of it, they are pushed along with it.
+        if (phase == CONTACT) {
+            for (int l = 0; l < Pusher.LANES; l++) {
+                if (table.coins(0, l) == 0) continue;
+                glide(piles[0][l], modelAt(new Vector3f(cell(0, l)).add(0, 0, PLATE_OUT - PLATE_IN - (rowZ(0) - PLATE_IN - 0.07f)), 1, spins[0][l]),
+                        STROKE / 2 - CONTACT);
+            }
+        }
         if (phase == STROKE / 2) {
             movePlate(PLATE_IN, STROKE / 2);
             Pusher.Push push = table.push(state == State.PLAYING);
-            showTable(plugin);
+            showTable(plugin, true);
             payOut(plugin, push);
         }
         // The pocket slides to and fro (sent every other tick, gliding between).
