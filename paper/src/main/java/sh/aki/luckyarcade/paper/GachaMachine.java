@@ -25,13 +25,16 @@ import org.joml.Vector3f;
  */
 final class GachaMachine extends Machine {
     static final String GAME = "gacha";
-    static final float HALF = 0.4f, BACK = -0.4f, FRONT = 0.4f;
-    static final float BASE_TOP = 1.0f, CASE_BOTTOM = 1.05f, CASE_HALF = 0.37f;
-    static final float HANDLE_Y = 0.68f, CHUTE_Y = 0.18f, TRAY_Z = 0.58f;
+    static final float HALF = 0.42f, BACK = -0.42f, FRONT = 0.42f;
+    static final float LEGS = 0.34f, BASE_TOP = 1.14f, CASE_BOTTOM = 1.2f, CASE_HALF = 0.38f;
+    /** The top of the capsules packed in the case (they are part of the machine's model); the loose ones lie on it. */
+    static final float HEAP = CASE_BOTTOM + 0.38f;
+    static final float HANDLE_X = -0.04f, HANDLE_Y = 0.8f, CHUTE_Y = 0.44f, CHUTE_X = -0.04f, TRAY_Z = 0.6f, STRIP_Y = 1.05f;
     static final List<String> TIERS = List.of("white", "blue", "purple", "gold", "rainbow");
     private static final Material[] PLAIN = {Material.WHITE_WOOL, Material.LIGHT_BLUE_WOOL, Material.PURPLE_WOOL, Material.GOLD_BLOCK,
             Material.MAGENTA_WOOL};
-    private static final int CAPSULES = 24;
+    /** Loose capsules on top of the heap, that jostle when the handle turns. */
+    private static final int CAPSULES = 9;
 
     private final List<ItemDisplay> inside = new ArrayList<>();
     private final List<BlockDisplay> insidePlain = new ArrayList<>();
@@ -66,30 +69,40 @@ final class GachaMachine extends Machine {
 
     @Override
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
-        model(plugin, at, "gacha_machine", new Vector3f(0, 1, 0), 1, new Quaternionf());
-        handle = model(plugin, at, "gacha_handle", new Vector3f(0, HANDLE_Y, FRONT), 1, new Quaternionf());
-        // Without the pack: a red base, a glass case, a red lid, a yellow handle.
-        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, BASE_TOP / 2, 0), new Vector3f(2 * HALF, BASE_TOP, 2 * HALF));
-        plain(plugin, at, Material.GLASS, new Vector3f(0, 1.39f, 0), new Vector3f(2 * CASE_HALF, 0.7f, 2 * CASE_HALF));
-        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 1.8f, 0), new Vector3f(0.6f, 0.12f, 0.6f));
-        plain(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(0, HANDLE_Y, FRONT + 0.04f), new Vector3f(0.32f, 0.07f, 0.06f));
-        plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(0, CHUTE_Y + 0.12f, FRONT + 0.003f), new Vector3f(0.32f, 0.22f, 0.006f));
-        // The capsules in the case, in a heap: lower in the middle of the floor, a few on top.
+        model(plugin, at, "gacha_machine", new Vector3f(0, 1.1f, 0), 1, new Quaternionf());
+        handle = model(plugin, at, "gacha_handle", new Vector3f(HANDLE_X, HANDLE_Y, FRONT), 1, new Quaternionf());
+        // Without the pack: grey legs, a red base, a glass case of wool capsules, a red lid, a yellow handle.
+        plain(plugin, at, Material.IRON_BLOCK, new Vector3f(0, LEGS / 2, 0), new Vector3f(2 * HALF - 0.1f, LEGS, 2 * HALF - 0.1f));
+        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, (LEGS + BASE_TOP) / 2, 0), new Vector3f(2 * HALF, BASE_TOP - LEGS, 2 * HALF));
+        plain(plugin, at, Material.GLASS, new Vector3f(0, (CASE_BOTTOM + 1.86f) / 2, 0), new Vector3f(2 * CASE_HALF, 1.86f - CASE_BOTTOM, 2 * CASE_HALF));
+        plain(plugin, at, Material.RED_CONCRETE, new Vector3f(0, 1.98f, 0), new Vector3f(0.8f, 0.16f, 0.8f));
+        plain(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(HANDLE_X, HANDLE_Y, FRONT + 0.04f), new Vector3f(0.34f, 0.08f, 0.06f));
+        plain(plugin, at, Material.BLACK_CONCRETE, new Vector3f(CHUTE_X, CHUTE_Y + 0.1f, FRONT + 0.003f), new Vector3f(0.32f, 0.2f, 0.006f));
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        // The heap itself, for players without the pack: rows of wool capsules on the case's floor.
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) {
+                Vector3f c = new Vector3f(-0.27f + i * 0.18f, CASE_BOTTOM + 0.09f + ((i + j) % 2) * 0.1f, -0.27f + j * 0.18f);
+                plain(plugin, at, PLAIN[pickLook(r)], c, new Vector3f(0.15f));
+            }
+        }
+        // Loose capsules lying on top of the heap, nearer the middle.
         for (int k = 0; k < CAPSULES; k++) {
             int tier = pickLook(r);
-            float layer = k < 14 ? 0 : k < 21 ? 1 : 2;
-            float spread = 0.26f - layer * 0.06f;
-            Vector3f c = new Vector3f(r.nextFloat(-spread, spread), CASE_BOTTOM + 0.1f + layer * 0.15f + r.nextFloat(0, 0.03f), r.nextFloat(-spread, spread));
-            Quaternionf spin = new Quaternionf().rotationY(r.nextFloat(0, 6.28f)).rotateX(r.nextFloat(-0.8f, 0.8f));
+            double a = r.nextDouble(0, Math.PI * 2), d = r.nextDouble(0, 0.22);
+            Vector3f c = new Vector3f((float) (Math.cos(a) * d), HEAP + 0.05f - (float) d * 0.25f, (float) (Math.sin(a) * d));
+            Quaternionf spin = new Quaternionf().rotationY(r.nextFloat(0, 6.28f)).rotateX(r.nextFloat(-0.6f, 0.6f));
             inside.add(model(plugin, at, "gacha_capsule_" + TIERS.get(tier), c, 1, spin));
-            insidePlain.add(plain(plugin, at, PLAIN[tier], c, new Vector3f(0.15f)));
+            insidePlain.add(plain(plugin, at, PLAIN[tier], new Vector3f(c).add(0, 0.05f, 0), new Vector3f(0.13f)));
             insideAt.add(c);
         }
-        clickable(plugin, at(w, 0, 0, 0.2f), 0.9f, 1.85f);
-        sign = text(plugin, at(w, 0, 2.15f, 0), 0.4f);
-        sign.setBillboard(Display.Billboard.VERTICAL);
-        sign.setLineWidth(160);
+        clickable(plugin, at(w, 0, 0, 0.2f), 0.95f, 2.2f);
+        // The price, on the dark strip across the top of the base: where the player is looking when they come up to it.
+        sign = text(plugin, at(w, 0, STRIP_Y - 0.035f, FRONT + 0.006f), 0.22f);
+        sign.setBillboard(Display.Billboard.FIXED);
+        sign.setTransformation(item(new Vector3f(), 0.22f));
+        sign.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+        sign.setLineWidth(400);
         showIdle(plugin);
     }
 
@@ -100,7 +113,7 @@ final class GachaMachine extends Machine {
     }
 
     private void showIdle(LuckyArcadePlugin plugin) {
-        if (spawned()) sign.text(MiniText.of(sign(plugin, "sign.gacha.idle", "price", plugin.format(plugin.settings().gacha().price()))));
+        if (spawned()) sign.text(MiniText.of(sign(plugin, "sign.gacha.strip", "price", plugin.format(plugin.settings().gacha().price()))));
     }
 
     @Override
@@ -139,9 +152,9 @@ final class GachaMachine extends Machine {
             later(plugin, () -> {
                 if (!spawned()) return;
                 turns++;
-                glide(handle, modelAt(new Vector3f(0, HANDLE_Y, FRONT), 1, new Quaternionf().rotationZ((float) (-Math.PI / 2 * turns))), 4);
-                w.playSound(at(w, 0, HANDLE_Y, FRONT), Sound.BLOCK_TRIPWIRE_CLICK_ON, 1f, 0.6f + step * 0.1f);
-                w.playSound(at(w, 0, 1.3f, 0), Sound.BLOCK_DECORATED_POT_INSERT, 0.5f, 1.4f + step * 0.1f);
+                glide(handle, modelAt(new Vector3f(HANDLE_X, HANDLE_Y, FRONT), 1, new Quaternionf().rotationZ((float) (-Math.PI / 2 * turns))), 4);
+                w.playSound(at(w, HANDLE_X, HANDLE_Y, FRONT), Sound.BLOCK_TRIPWIRE_CLICK_ON, 1f, 0.6f + step * 0.1f);
+                w.playSound(at(w, 0, 1.5f, 0), Sound.BLOCK_DECORATED_POT_INSERT, 0.5f, 1.4f + step * 0.1f);
                 jostle(step % 2 == 1);
             }, k * 5L);
         }
@@ -167,7 +180,7 @@ final class GachaMachine extends Machine {
             if (d.isValid()) glide(d, new org.bukkit.util.Transformation(new Vector3f(c).rotate(turn()), d.getTransformation().getLeftRotation(),
                     new Vector3f(1), new Quaternionf()), 3);
             BlockDisplay b = insidePlain.get(k);
-            if (b.isValid()) glide(b, box(c, new Vector3f(0.15f), null, 0), 3);
+            if (b.isValid()) glide(b, box(new Vector3f(c).add(0, 0.05f, 0), new Vector3f(0.13f), null, 0), 3);
         }
     }
 
@@ -180,8 +193,8 @@ final class GachaMachine extends Machine {
         }
         World w = sign.getWorld();
         Location at = base(w);
-        Vector3f in = new Vector3f(0, CHUTE_Y + 0.1f, FRONT - 0.1f);
-        Vector3f tray = new Vector3f(0, CHUTE_Y + 0.08f, TRAY_Z - 0.08f);
+        Vector3f in = new Vector3f(CHUTE_X, CHUTE_Y + 0.1f, FRONT - 0.1f);
+        Vector3f tray = new Vector3f(CHUTE_X, CHUTE_Y + 0.08f, TRAY_Z - 0.08f);
         ItemDisplay cap = model(plugin, at, "gacha_capsule_" + TIERS.get(tier), in, 1, new Quaternionf());
         BlockDisplay capPlain = plain(plugin, at, PLAIN[tier], in, new Vector3f(0.15f));
         w.playSound(at(w, 0, CHUTE_Y, FRONT), Sound.BLOCK_DECORATED_POT_HIT, 1f, 1.2f);
@@ -191,14 +204,14 @@ final class GachaMachine extends Machine {
             w.playSound(at(w, 0, CHUTE_Y, TRAY_Z), Sound.BLOCK_STONE_BUTTON_CLICK_OFF, 0.8f, 1.5f);
         }, 2);
         // Up in front of the player, turning, then open.
-        Vector3f show = new Vector3f(0, 1.1f, TRAY_Z + 0.35f);
+        Vector3f show = new Vector3f(0, 1.35f, TRAY_Z + 0.35f);
         later(plugin, () -> {
             glide(cap, modelAt(show, 2.2f, new Quaternionf().rotationY((float) Math.PI)), 10);
             glide(capPlain, box(show, new Vector3f(0.3f), null, 0), 10);
-            w.playSound(at(w, 0, 1.1f, TRAY_Z), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.8f);
+            w.playSound(at(w, 0, 1.35f, TRAY_Z), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.8f);
         }, 18);
         later(plugin, () -> {
-            Location pop = at(w, 0, 1.1f, TRAY_Z + 0.35f);
+            Location pop = at(w, 0, 1.35f, TRAY_Z + 0.35f);
             glide(cap, modelAt(show, 3.2f, new Quaternionf().rotationY((float) Math.PI * 2)), 3);
             later(plugin, () -> {
                 remove(cap);
