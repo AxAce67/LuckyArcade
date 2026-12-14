@@ -74,6 +74,11 @@ abstract class Machine {
     /** The player gone (logged out, kicked): end their game now and give what it earned. */
     void quit(LuckyArcadePlugin plugin, Player p) {}
 
+    /** Whether anyone is playing here just now. */
+    boolean inUse() {
+        return false;
+    }
+
     /** Whether {@code p} is playing here just now. */
     boolean playing(Player p) {
         return false;
@@ -187,7 +192,9 @@ abstract class Machine {
     final boolean covers(org.bukkit.block.Block block) {
         if (!block.getWorld().getName().equals(world)) return false;
         int dx = block.getX() - x, dy = block.getY() - y, dz = block.getZ() - z;
-        if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || dy < -1 || dy > 2) return false;
+        int top = 0;
+        for (Solid s : solids()) top = Math.max(top, s.to());
+        if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || dy < -1 || dy >= top) return false;
         Vector3f local = new Vector3f(dx, 0, dz).rotate(new Quaternionf(turn()).conjugate());
         for (Solid s : solids()) {
             if (local.x >= s.x0() - 1e-3 && local.x <= s.x1() + 1e-3 && local.z >= s.z0() - 1e-3 && local.z <= s.z1() + 1e-3) return true;

@@ -174,6 +174,19 @@ final class Machines implements Listener {
         }
     }
 
+    /**
+     * Rebuilds the machines that show the prizes (cranes and counters), after the prizes changed. A crane someone is
+     * playing keeps its prizes till the next change: rebuilding it would end their go.
+     */
+    void respawnPrizes() {
+        for (Machine t : machines.values()) {
+            if (!(t instanceof CraneMachine || t instanceof PrizeCounter) || t.inUse()) continue;
+            t.despawn();
+            World w = Bukkit.getWorld(t.world);
+            if (w != null && w.isChunkLoaded(t.x >> 4, t.z >> 4)) t.spawn(plugin);
+        }
+    }
+
     /** Rebuilds every machine, for a reload. */
     void respawn() {
         for (Machine t : machines.values()) {

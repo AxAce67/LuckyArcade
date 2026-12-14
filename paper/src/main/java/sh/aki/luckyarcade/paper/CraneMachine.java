@@ -751,6 +751,11 @@ final class CraneMachine extends Machine {
     }
 
     @Override
+    boolean inUse() {
+        return state != State.IDLE;
+    }
+
+    @Override
     protected void cleared() {
         prizes.clear();
         board = null;

@@ -54,13 +54,22 @@ record Settings(PackSettings pack, String language, boolean prizesAnywhere, Cran
     }
 
     static Settings read(FileConfiguration c) {
+        return read(c, w -> {});
+    }
+
+    /** Reads the settings; {@code warn} hears about values that could not be used. */
+    static Settings read(FileConfiguration c, java.util.function.Consumer<String> warn) {
+        int port = c.getInt("pack.port", 8175);
+        if (port < 1 || port > 65535) {
+            warn.accept("pack.port must be 1 to 65535, not " + c.get("pack.port") + "; using 8175");
+            port = 8175;
+        }
         PackSettings pack = new PackSettings(
                 c.getBoolean("pack.enabled", true),
                 c.getBoolean("pack.required", false),
-                c.getInt("pack.port", 8175),
+                port,
                 c.getString("pack.bind", "0.0.0.0"),
                 c.getString("pack.url", "").trim());
-        if (pack.port() < 1 || pack.port() > 65535) throw new IllegalArgumentException("pack.port must be 1-65535");
         String language = c.getString("language", "auto");
         if (!language.equals("en") && !language.equals("ja")) language = "auto";
         ConfigurationSection g = section(c, "games.crane");

@@ -17,7 +17,8 @@ import sh.aki.luckyarcade.core.Scores;
 
 /**
  * Each player's tickets and high scores, kept in players.yml: tickets, and for each game the best score ever and
- * this week's best. Saved a little after each change.
+ * this week's best. Saved a little after each change. Its methods are synchronized: PlaceholderAPI may ask for
+ * tickets and scores from another thread (a scoreboard's).
  */
 final class TicketBook {
     private final File file;
@@ -81,12 +82,12 @@ final class TicketBook {
         return a;
     }
 
-    long tickets(OfflinePlayer p) {
+    synchronized long tickets(OfflinePlayer p) {
         Account a = accounts.get(p.getUniqueId());
         return a == null ? 0 : a.tickets;
     }
 
-    void give(OfflinePlayer p, long n) {
+    synchronized void give(OfflinePlayer p, long n) {
         if (n <= 0) return;
         Account a = account(p);
         a.tickets = Math.addExact(a.tickets, n);
@@ -95,7 +96,7 @@ final class TicketBook {
     }
 
     /** Takes {@code n} tickets if the player has them. */
-    boolean take(OfflinePlayer p, long n) {
+    synchronized boolean take(OfflinePlayer p, long n) {
         Account a = account(p);
         if (n < 0 || a.tickets < n) return false;
         a.tickets -= n;
@@ -104,13 +105,13 @@ final class TicketBook {
     }
 
     /** Keeps a prize for a player who is not on. */
-    void hold(OfflinePlayer p, org.bukkit.inventory.ItemStack item) {
+    synchronized void hold(OfflinePlayer p, org.bukkit.inventory.ItemStack item) {
         account(p).held.add(item.clone());
         dirty = true;
     }
 
     /** The prizes kept for a player, taken out of the book. */
-    List<org.bukkit.inventory.ItemStack> takeHeld(OfflinePlayer p) {
+    synchronized List<org.bukkit.inventory.ItemStack> takeHeld(OfflinePlayer p) {
         Account a = accounts.get(p.getUniqueId());
         if (a == null || a.held.isEmpty()) return List.of();
         List<org.bukkit.inventory.ItemStack> out = new ArrayList<>(a.held);
@@ -119,13 +120,13 @@ final class TicketBook {
         return out;
     }
 
-    void set(OfflinePlayer p, long n) {
+    synchronized void set(OfflinePlayer p, long n) {
         account(p).tickets = Math.max(0, n);
         dirty = true;
     }
 
     /** A finished game: counts it and keeps the score if it is a best. Returns whether it beat the player's best ever. */
-    boolean score(OfflinePlayer p, String game, long score) {
+    synchronized boolean score(OfflinePlayer p, String game, long score) {
         Account a = account(p);
         a.plays.merge(game, 1L, Long::sum);
         a.weekBest.merge(game, score, Math::max);
@@ -138,18 +139,18 @@ final class TicketBook {
         return false;
     }
 
-    long best(OfflinePlayer p, String game) {
+    synchronized long best(OfflinePlayer p, String game) {
         Account a = accounts.get(p.getUniqueId());
         return a == null ? 0 : a.best.getOrDefault(game, 0L);
     }
 
-    long plays(OfflinePlayer p, String game) {
+    synchronized long plays(OfflinePlayer p, String game) {
         Account a = accounts.get(p.getUniqueId());
         return a == null ? 0 : a.plays.getOrDefault(game, 0L);
     }
 
     /** The top {@code n} at a game, this week or ever. */
-    List<Scores.Best> top(String game, boolean week, int n) {
+    synchronized List<Scores.Best> top(String game, boolean week, int n) {
         String now = Scores.week(LocalDate.now());
         List<Scores.Best> all = new ArrayList<>();
         for (Map.Entry<UUID, Account> e : accounts.entrySet()) {
@@ -161,7 +162,7 @@ final class TicketBook {
         return Scores.top(all, n);
     }
 
-    void save() {
+    synchronized void save() {
         if (!dirty) return;
         dirty = false;
         YamlConfiguration yaml = new YamlConfiguration();

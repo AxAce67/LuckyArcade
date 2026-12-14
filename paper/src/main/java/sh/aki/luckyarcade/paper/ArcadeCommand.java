@@ -15,7 +15,7 @@ import sh.aki.luckyarcade.core.Scores;
 
 /** /arcade and its sub-commands: the menu, tickets, prizes, high scores, odds, and the admins' tools. */
 final class ArcadeCommand implements TabExecutor {
-    static final List<String> GAMES = List.of(MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, StackerMachine.GAME, PunchMachine.GAME, HammerMachine.GAME, PusherMachine.GAME, HockeyMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
+    static final List<String> GAMES = List.of(CraneMachine.GAME, GachaMachine.GAME, MoleMachine.GAME, ShootingGallery.GAME, BasketMachine.GAME, StackerMachine.GAME, PunchMachine.GAME, HammerMachine.GAME, PusherMachine.GAME, HockeyMachine.GAME, "snake", "merge", "bricks", "blocks", "dodge");
     private final LuckyArcadePlugin plugin;
 
     ArcadeCommand(LuckyArcadePlugin plugin) {
@@ -35,7 +35,7 @@ final class ArcadeCommand implements TabExecutor {
                 if (sender instanceof Player p) new ArcadeMenu(plugin, p).open();
                 else lang.send(sender, "usage");
             }
-            case "help" -> lang.send(sender, "usage");
+            case "help" -> usage(sender);
             case "tickets" -> tickets(sender, args);
             case "prizes" -> {
                 if (!(sender instanceof Player p)) {
@@ -56,9 +56,15 @@ final class ArcadeCommand implements TabExecutor {
                 plugin.reload();
                 lang.send(sender, "reloaded");
             }
-            default -> lang.send(sender, "usage");
+            default -> usage(sender);
         }
         return true;
+    }
+
+    /** The commands: everyone's, and an admin's too for an admin. */
+    private void usage(CommandSender sender) {
+        plugin.lang().send(sender, "usage");
+        if (sender.hasPermission("luckyarcade.admin")) plugin.lang().send(sender, "usage.admin");
     }
 
     private boolean admin(CommandSender sender) {
@@ -262,7 +268,7 @@ final class ArcadeCommand implements TabExecutor {
                     plugin.prizes().addCrane(held, (int) n);
                     lang.send(p, "prize.added-crane", Lang.tag("prize", CraneMachine.name(held)), Lang.tag("weight", n));
                 }
-                plugin.machines().respawn();
+                plugin.machines().respawnPrizes();
             }
             case "list" -> {
                 lang.send(sender, "prize.list.header");
@@ -287,7 +293,7 @@ final class ArcadeCommand implements TabExecutor {
                 }
                 if (plugin.prizes().remove(n - 1)) {
                     lang.send(sender, "prize.removed", Lang.tag("n", n));
-                    plugin.machines().respawn();
+                    plugin.machines().respawnPrizes();
                 } else {
                     lang.send(sender, "prize.usage");
                 }
@@ -306,7 +312,7 @@ final class ArcadeCommand implements TabExecutor {
             return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
-        if (args.length == 2 && sub.equals("top")) return GAMES;
+        if (args.length == 2 && sub.equals("top")) return GAMES.stream().filter(g -> g.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         if (!admin) return List.of();
         if (args.length == 2 && sub.equals("place")) return Machines.KINDS;
         if (args.length == 2 && sub.equals("prize")) return List.of("add", "crane", "list", "remove");

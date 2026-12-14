@@ -247,6 +247,8 @@ final class RetroMachine extends Machine {
             leave(plugin);
             return;
         }
+        // A picture held back by the limit goes out now.
+        if (sendWaiting && now - lastSent >= SEND_EVERY) send(w);
         int t = now - stateTick;
         switch (state) {
             case IDLE -> {
@@ -357,9 +359,22 @@ final class RetroMachine extends Machine {
         screen.text(price, 126 - screen.width(price), 119, ScreenGame.WHITE);
     }
 
+    /** The last tick the picture went out, and whether a newer one waits. */
+    private int lastSent = Integer.MIN_VALUE / 2;
+    private boolean sendWaiting;
+    /** At most every SEND_EVERY ticks, to players within SEND_RANGE: each send is the whole picture. */
+    private static final int SEND_EVERY = 2, SEND_RANGE = 16;
+
     private void send(World w) {
         if (view == null) return;
-        for (Player p : w.getNearbyPlayers(at(w, 0, 1.5f, 1.0f), 24)) p.sendMap(view);
+        int now = Bukkit.getCurrentTick();
+        if (now - lastSent < SEND_EVERY) {
+            sendWaiting = true;
+            return;
+        }
+        lastSent = now;
+        sendWaiting = false;
+        for (Player p : w.getNearbyPlayers(at(w, 0, 1.5f, 1.0f), SEND_RANGE)) p.sendMap(view);
     }
 
     @Override

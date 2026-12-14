@@ -45,6 +45,11 @@ final class Pack implements Listener {
     private volatile byte[] zip;
     private volatile String sha1;
     private HttpServer server;
+    private java.util.concurrent.ExecutorService workers;
+    /** Downloads going on from each address: a few at once each, so one slow client can't hold up everyone. */
+    private final java.util.concurrent.ConcurrentHashMap<java.net.InetAddress, java.util.concurrent.atomic.AtomicInteger> busy =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int WORKERS = 8, PER_ADDRESS = 2;
 
     Pack(LuckyArcadePlugin plugin, File jar) {
         this.plugin = plugin;
@@ -170,8 +175,21 @@ final class Pack implements Listener {
         stopServer();
         if (!s.enabled() || !s.url().isEmpty()) return;
         server = HttpServer.create(new InetSocketAddress(s.bind(), s.port()), 16);
+        // Several downloads at once (the default is one at a time, so a slow one stopped the rest).
+        workers = java.util.concurrent.Executors.newFixedThreadPool(WORKERS, r -> {
+            Thread t = new Thread(r, "LuckyArcade pack");
+            t.setDaemon(true);
+            return t;
+        });
+        server.setExecutor(workers);
         server.createContext("/", ex -> {
+            java.net.InetAddress from = ex.getRemoteAddress().getAddress();
+            java.util.concurrent.atomic.AtomicInteger mine = busy.computeIfAbsent(from, a -> new java.util.concurrent.atomic.AtomicInteger());
             try (ex) {
+                if (mine.incrementAndGet() > PER_ADDRESS) {
+                    ex.sendResponseHeaders(429, -1);
+                    return;
+                }
                 byte[] body = zip;
                 if (!ex.getRequestURI().getPath().equals(PATH) || body == null) {
                     ex.sendResponseHeaders(404, -1);
@@ -185,6 +203,8 @@ final class Pack implements Listener {
                         out.write(body);
                     }
                 }
+            } finally {
+                if (mine.decrementAndGet() <= 0) busy.remove(from, mine);
             }
         });
         server.start();
@@ -195,6 +215,10 @@ final class Pack implements Listener {
         if (server != null) {
             server.stop(0);
             server = null;
+        }
+        if (workers != null) {
+            workers.shutdownNow();
+            workers = null;
         }
     }
 

@@ -18,6 +18,8 @@ final class PrizeMenu implements Menu {
     private final Player player;
     private final Inventory inv;
     private int page;
+    /** The prizes as last drawn: a click buys what the player saw, not what is in that place now. */
+    private List<Prizes.CounterPrize> shown = List.of();
 
     PrizeMenu(LuckyArcadePlugin plugin, Player player) {
         this.plugin = plugin;
@@ -33,6 +35,7 @@ final class PrizeMenu implements Menu {
     private void draw() {
         inv.clear();
         var prizes = plugin.prizes().counter();
+        shown = prizes;
         long have = plugin.book().tickets(player);
         int pages = Math.max(1, (prizes.size() + PAGE - 1) / PAGE);
         page = Math.min(page, pages - 1);
@@ -77,10 +80,15 @@ final class PrizeMenu implements Menu {
             return;
         }
         if (slot >= PAGE) return;
-        var prizes = plugin.prizes().counter();
         int at = page * PAGE + slot;
-        if (at >= prizes.size()) return;
-        Prizes.CounterPrize p = prizes.get(at);
+        if (at >= shown.size()) return;
+        Prizes.CounterPrize p = shown.get(at);
+        // Changed since it was drawn (an admin edited the prizes): show the prizes as they are now instead.
+        if (!plugin.prizes().counter().contains(p)) {
+            plugin.lang().send(player, "prize.changed");
+            draw();
+            return;
+        }
         if (!plugin.book().take(player, p.tickets())) {
             plugin.lang().send(player, "prize.short", Lang.tag("need", p.tickets() - plugin.book().tickets(player)));
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.8f);

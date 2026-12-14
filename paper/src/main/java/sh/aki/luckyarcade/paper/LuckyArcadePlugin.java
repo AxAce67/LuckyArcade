@@ -36,7 +36,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        settings = Settings.read(getConfig());
+        settings = Settings.read(getConfig(), getLogger()::warning);
         lang = new Lang();
         lang.server(settings.language());
         machineKey = new NamespacedKey(this, "machine");
@@ -108,7 +108,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
     /** Reads config.yml and prizes.yml again. */
     void reload() {
         reloadConfig();
-        settings = Settings.read(getConfig());
+        settings = Settings.read(getConfig(), getLogger()::warning);
         lang.server(settings.language());
         prizes.load();
         try {
