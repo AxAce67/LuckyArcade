@@ -1,6 +1,9 @@
 package sh.aki.luckyarcade.paper;
 
+import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -16,40 +19,47 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import sh.aki.luckyarcade.core.Pusher;
+import sh.aki.luckyarcade.core.MedalTable;
 import sh.aki.luckyarcade.core.Slot;
 
 /**
- * The medal pusher: pay for a handful of medals, look at the lane you want and click to drop one. The plate behind
- * the table shoves the medals forward all the time; what falls over the front edge comes back to the player, what falls
- * at the sides is lost. A pocket slides to and fro under the launcher: a medal dropped into it spins the slot on the
- * screen, and three of a kind rains medals. Medals won can be played again; sneak and right-click to stop and change
- * them for tickets (the ones bought are only for playing). The table stays as it is between players and restarts.
+ * The medal pusher: pay for a handful of medals, look where you want one and click to drop it onto the plate. The plate
+ * slides in and out; the back wall scrapes the medals on it off its front onto the table, and its front pushes the
+ * medals on the table, which push each other on, medal by medal ({@link MedalTable}). What goes over the front edge
+ * slides down the chute into the tray and comes back to the player; what goes over a side near the front is lost. A
+ * pocket slides to and fro under the launcher: a medal dropped into it spins the slot on the screen, and three of a kind
+ * rains medals onto the table. Medals won can be played again; sneak and right-click to stop and change them for
+ * tickets (the ones bought are only for playing). The table stays as it is between players and restarts.
  */
 final class PusherMachine extends Machine {
     static final String GAME = "pusher";
     static final float HALF = 0.78f, BACK = -1.2f, FRONT = 0.5f;
-    static final float FIELD_Y = 0.95f, LANE = 0.2f, ROW_Z = -0.42f, ROW = 0.15f, EDGE_Z = 0.27f;
-    static final float PLATE_OUT = -0.4f, PLATE_IN = -0.52f, PLATE_BACK = -0.85f;
+    static final float FIELD_Y = 0.95f, EDGE_Z = (float) MedalTable.EDGE;
+    static final float PLATE_IN = (float) MedalTable.PLATE_IN, PLATE_OUT = (float) MedalTable.PLATE_OUT, PLATE_BACK = -0.85f;
+    /** The top of the plate (it is 0.12 thick, a little over the table). */
+    static final float PLATE_TOP = FIELD_Y + 0.13f;
     static final float LAUNCHER_Y = 1.3f, LAUNCHER_Z = -0.78f, LAMP_Y = 1.2f, TRAY_Y = 0.42f, SCREEN_Y = 1.555f;
-    /** The most medals shown lying in the tray at once. */
-    private static final int TRAY_SHOWN = 16;
-    /** A stroke of the plate, out and back, in ticks. */
-    private static final int STROKE = 40;
-    private static final int DROP_EVERY = 6;
-    /** Ticks into the plate's stroke when its front meets the medals lying just in front of it. */
-    private static final int CONTACT = 5;
+    /** Where a dropped medal lands: on the plate, a little in front of the back wall. */
+    static final float LAND_Z = -0.66f;
+    /** How far to each side the launcher goes. */
+    static final float REACH = 0.5f;
     /** The pocket: its height and depth under the launcher, how far it slides each way, and how long a trip takes. */
     static final float POCKET_Y = 1.1f, POCKET_Z = -0.72f, POCKET_SWING = 0.5f;
     private static final int POCKET_PERIOD = 70;
     /** How close to the pocket's middle a medal must fall to go in. */
     private static final float POCKET_CATCH = 0.075f;
+    /** The medal model is a little bigger than a medal on the table: shown smaller. */
+    private static final float MEDAL = (float) (MedalTable.R / 0.068);
+    /** The most medals shown lying in the tray at once. */
+    private static final int TRAY_SHOWN = 16;
+    /** A stroke of the plate, out and back, in ticks; the table moves every other tick. */
+    private static final int STROKE = 40, EVERY = STROKE / (2 * MedalTable.HALF_STROKE);
+    private static final int DROP_EVERY = 6;
     /** Spins waiting, at most (one lamp each). */
-    private static final int STOCK_MAX = Pusher.LANES;
+    private static final int LAMPS = 6;
     /** Ticks till each reel stops, and a pause after the last. */
     private static final int REEL_STOP = 16, REEL_GAP = 9;
     /** No drop for this long with medals in hand: the game is cashed out. */
@@ -57,33 +67,36 @@ final class PusherMachine extends Machine {
     private static final String[] SYMBOL = {"<red><b>7</b>", "<yellow>★", "<aqua>◆", "<light_purple>♥", "<green>♣"};
     private static final Display.Brightness ON = new Display.Brightness(15, 15);
     private static final Display.Brightness OFF = new Display.Brightness(2, 0);
+    private static final Vector3f PLAIN_MEDAL = new Vector3f(0.1f, 0.02f, 0.1f);
 
     private enum State { IDLE, PLAYING }
 
-    private final ItemDisplay[][] piles = new ItemDisplay[Pusher.ROWS][Pusher.LANES];
-    private final BlockDisplay[][] plainPiles = new BlockDisplay[Pusher.ROWS][Pusher.LANES];
-    private final int[][] shown = new int[Pusher.ROWS][Pusher.LANES];
-    private final BlockDisplay[] lamps = new BlockDisplay[Pusher.LANES];
-    private final Quaternionf[][] spins = new Quaternionf[Pusher.ROWS][Pusher.LANES];
-    private Pusher table;
+    private MedalTable table;
+    /** Each medal's look (and the plain one), how it is turned, and where it was last sent. */
+    private final Map<Integer, ItemDisplay> looks = new HashMap<>();
+    private final Map<Integer, BlockDisplay> plains = new HashMap<>();
+    private final Map<Integer, Quaternionf> spins = new HashMap<>();
+    private final Map<Integer, Vector3f> sent = new HashMap<>();
+    private final BlockDisplay[] lamps = new BlockDisplay[LAMPS];
     private ItemDisplay plate, launcher, pocket;
     private BlockDisplay plainPlate, marker, plainPocket;
     /** The medals won this game, lying in the tray until it is over. */
-    private final java.util.ArrayDeque<Entity> tray = new java.util.ArrayDeque<>();
+    private final ArrayDeque<Entity> tray = new ArrayDeque<>();
     private TextDisplay sign;
     private State state = State.IDLE;
     private UUID player;
     private String playerName;
     /** Medals in hand: those bought (only for playing) and those won (played again, or changed for tickets). */
     private int bought, banked;
-    private int won, lastDrop, aimLane = Pusher.LANES / 2, launcherLane = -1, tickNo, quietSince;
+    private int won, lastDrop, tickNo, quietSince;
+    private float aimX, launcherX = Float.NaN;
     /** The slot: spins waiting, the one going (null when none) and how far along it is. */
     private int stock, spinAt;
     private Slot.Spin spin;
     private final int[] reels = {0, 1, 2};
-    private java.io.File saveFile;
     /** Medals in the air, not on the table yet: the game isn't over while any are. */
     private int falling;
+    private java.io.File saveFile;
     private BukkitTask task;
 
     PusherMachine(UUID id, String world, int x, int y, int z, int facing) {
@@ -103,14 +116,6 @@ final class PusherMachine extends Machine {
     @Override
     protected List<Solid> solids() {
         return List.of(new Solid(-0.75f, -1.0f, 0.75f, FRONT, 0, 2));
-    }
-
-    static float laneX(int lane) {
-        return (lane - (Pusher.LANES - 1) / 2f) * LANE;
-    }
-
-    static float rowZ(int row) {
-        return ROW_Z + row * ROW;
     }
 
     /** Where the pocket is at a tick: sliding to and fro across the table. */
@@ -139,44 +144,36 @@ final class PusherMachine extends Machine {
     @Override
     protected void build(LuckyArcadePlugin plugin, World w, Location at) {
         saveFile = new java.io.File(plugin.getDataFolder(), "pusher/" + id + ".txt");
-        if (table == null) table = Pusher.load(readTable(), new Random());
+        if (table == null) table = MedalTable.load(readTable(), new Random());
         model(plugin, at, "pusher_cabinet", new Vector3f(0, 1.2f, -0.35f), 2, new Quaternionf());
-        plate = model(plugin, at, "pusher_plate", new Vector3f(0, FIELD_Y + 0.01f, PLATE_IN), 1, new Quaternionf());
-        launcher = model(plugin, at, "pusher_launcher", new Vector3f(laneX(aimLane), LAUNCHER_Y, LAUNCHER_Z), 1, new Quaternionf());
+        plate = model(plugin, at, "pusher_plate", new Vector3f(0, FIELD_Y + 0.01f, plateZ()), 1, new Quaternionf());
+        launcher = model(plugin, at, "pusher_launcher", new Vector3f(0, LAUNCHER_Y, LAUNCHER_Z), 1, new Quaternionf());
+        launcherX = 0;
         pocket = model(plugin, at, "pusher_pocket", new Vector3f(pocketX(tickNo), POCKET_Y, POCKET_Z), 1, new Quaternionf());
         plainPocket = plain(plugin, at, Material.CYAN_CONCRETE, new Vector3f(pocketX(tickNo), POCKET_Y, POCKET_Z), new Vector3f(0.18f, 0.06f, 0.14f));
         // Without the pack: a navy base, a blue table, glass in front, a gold roof, a grey plate.
         plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(0, FIELD_Y / 2, (BACK + FRONT) / 2), new Vector3f(2 * HALF, FIELD_Y, FRONT - BACK));
         plain(plugin, at, Material.LIGHT_BLUE_CONCRETE, new Vector3f(0, FIELD_Y + 0.005f, (PLATE_BACK + EDGE_Z) / 2), new Vector3f(1.2f, 0.01f, EDGE_Z - PLATE_BACK));
-        plain(plugin, at, Material.GLASS_PANE, new Vector3f(0, 1.42f, 0.485f), new Vector3f(1.5f, 0.9f, 0.01f));
-        plain(plugin, at, Material.GOLD_BLOCK, new Vector3f(0, 1.95f, (BACK + FRONT) / 2), new Vector3f(2 * HALF, 0.1f, FRONT - BACK));
-        plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(0, 1.42f, (BACK + PLATE_BACK) / 2), new Vector3f(1.5f, 0.94f, PLATE_BACK - BACK));
+        plain(plugin, at, Material.GLASS_PANE, new Vector3f(0, 1.35f, 0.485f), new Vector3f(1.5f, 0.8f, 0.01f));
+        plain(plugin, at, Material.GOLD_BLOCK, new Vector3f(0, 1.78f, (BACK + FRONT) / 2), new Vector3f(2 * HALF, 0.08f, FRONT - BACK));
+        plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(0, 1.35f, (BACK + PLATE_BACK) / 2), new Vector3f(1.5f, 0.8f, PLATE_BACK - BACK));
         for (float x : new float[] {-HALF + 0.03f, HALF - 0.03f}) {
-            plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(x, 1.42f, (BACK + FRONT) / 2), new Vector3f(0.06f, 0.94f, FRONT - BACK));
+            plain(plugin, at, Material.BLUE_CONCRETE, new Vector3f(x, 1.35f, (BACK + FRONT) / 2), new Vector3f(0.06f, 0.8f, FRONT - BACK));
         }
         plain(plugin, at, Material.GOLD_BLOCK, new Vector3f(0, TRAY_Y, FRONT + 0.1f), new Vector3f(1.0f, 0.04f, 0.2f));
-        plainPlate = plain(plugin, at, Material.IRON_BLOCK, new Vector3f(0, FIELD_Y + 0.07f, PLATE_IN - 0.25f), new Vector3f(1.19f, 0.12f, 0.5f));
-        Random r = new Random(id.getLeastSignificantBits());
-        for (int row = 0; row < Pusher.ROWS; row++) {
-            for (int l = 0; l < Pusher.LANES; l++) {
-                spins[row][l] = new Quaternionf().rotationY(r.nextFloat() * 6.28f);
-                Vector3f c = cell(row, l);
-                piles[row][l] = model(plugin, at, "pusher_pile_1", c, 1, spins[row][l]);
-                plainPiles[row][l] = plain(plugin, at, Material.GOLD_BLOCK, c, new Vector3f(0));
-                shown[row][l] = -1;
-            }
-        }
-        for (int l = 0; l < Pusher.LANES; l++) {
-            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(laneX(l), LAMP_Y, PLATE_BACK + 0.01f), new Vector3f(0.16f, 0.09f, 0.02f));
+        plainPlate = plain(plugin, at, Material.IRON_BLOCK, plainPlateAt(plateZ()), new Vector3f(1.19f, 0.12f, 0.5f));
+        for (MedalTable.Medal m : table.medals()) show(plugin, at, m);
+        for (int l = 0; l < LAMPS; l++) {
+            float x = (l - (LAMPS - 1) / 2f) * 0.2f;
+            BlockDisplay d = block(plugin, at, Material.YELLOW_CONCRETE, new Vector3f(x, LAMP_Y, PLATE_BACK + 0.01f), new Vector3f(0.16f, 0.09f, 0.02f));
             d.setBrightness(OFF);
             lamps[l] = d;
         }
-        showTable(plugin);
         showLamps();
         clickable(plugin, at(w, 0, 0, 0.75f), 1.6f, 2.0f);
-        // Where the next medal will land: a green tile over the back row of the lane looked at (hidden when no one plays).
-        marker = block(plugin, at, Material.LIME_STAINED_GLASS, new Vector3f(laneX(aimLane), FIELD_Y + 0.11f, rowZ(0) + 0.04f), new Vector3f(0));
-        marker.setBrightness(new Display.Brightness(15, 15));
+        // Where the next medal will land: a green tile on the plate under the launcher (hidden when no one plays).
+        marker = block(plugin, at, Material.LIME_STAINED_GLASS, new Vector3f(0, PLATE_TOP + 0.004f, LAND_Z), new Vector3f(0));
+        marker.setBrightness(ON);
         // The screen on the back wall.
         sign = text(plugin, at(w, 0, SCREEN_Y - 0.075f, PLATE_BACK + 0.012f), 0.22f);
         sign.setBillboard(Display.Billboard.FIXED);
@@ -188,49 +185,41 @@ final class PusherMachine extends Machine {
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(plugin), 1, 1);
     }
 
-    /** Where a cell's pile sits, a little jumbled so the table doesn't look like a grid. */
-    private Vector3f cell(int row, int lane) {
-        float jx = ((row * 7 + lane * 3) % 5 - 2) * 0.012f, jz = ((row * 3 + lane * 5) % 5 - 2) * 0.01f;
-        return new Vector3f(laneX(lane) + jx, FIELD_Y + 0.012f, rowZ(row) + jz);
+    /** The plate's front now. */
+    private float plateZ() {
+        return table == null ? PLATE_IN : (float) table.front();
     }
 
-    /** The piles as the table stands; only what changed is sent. */
-    private void showTable(LuckyArcadePlugin plugin) {
-        showTable(plugin, false);
+    private static Vector3f plainPlateAt(float front) {
+        return new Vector3f(0, FIELD_Y + 0.07f, front - 0.25f);
     }
 
-    /**
-     * The piles as the table stands; only what changed is sent. With {@code shoved} (just after the plate's push), a pile
-     * that grew is shown sliding into place from behind, and the row on the plate's front is put back where it rests.
-     */
-    private void showTable(LuckyArcadePlugin plugin, boolean shoved) {
-        for (int row = 0; row < Pusher.ROWS; row++) {
-            for (int l = 0; l < Pusher.LANES; l++) {
-                int n = Math.min(4, table.coins(row, l));
-                ItemDisplay d = piles[row][l];
-                if (shoved && row == 0 && d != null && d.isValid()) {
-                    // It rode forward on the plate's front; its medals are in row 1 now, so it goes back, empty.
-                    d.setInterpolationDuration(0);
-                    d.setTransformation(modelAt(cell(0, l), 1, spins[0][l]));
-                }
-                if (shown[row][l] == n) continue;
-                boolean grew = n > shown[row][l];
-                shown[row][l] = n;
-                if (d != null && d.isValid()) {
-                    d.setItemStack(n == 0 ? new ItemStack(Material.AIR) : plugin.model("pusher_pile_" + n));
-                    if (shoved && grew && row > 0) {
-                        int r0 = row, l0 = l;
-                        d.setInterpolationDuration(0);
-                        d.setTransformation(modelAt(new Vector3f(cell(row, l)).add(0, 0, -0.06f), 1, spins[row][l]));
-                        later(plugin, () -> glide(d, modelAt(cell(r0, l0), 1, spins[r0][l0]), 5), 2);
-                    }
-                }
-                BlockDisplay b = plainPiles[row][l];
-                if (b != null && b.isValid()) {
-                    Vector3f c = cell(row, l);
-                    b.setTransformation(box(new Vector3f(c).add(0, n * 0.01f, 0), n == 0 ? new Vector3f(0) : new Vector3f(0.13f, n * 0.02f, 0.13f), null, 0));
-                }
-            }
+    /** Where a medal is shown: on the plate, on the table, or on top of other medals. */
+    private static Vector3f where(MedalTable.Medal m) {
+        float y = m.onPlate() ? PLATE_TOP : FIELD_Y + 0.006f + m.layer() * 0.018f;
+        return new Vector3f((float) m.x(), y, (float) m.z());
+    }
+
+    /** A medal's look, made at its place. */
+    private void show(LuckyArcadePlugin plugin, Location at, MedalTable.Medal m) {
+        Vector3f c = where(m);
+        Quaternionf spin = spins.computeIfAbsent(m.id, k -> new Quaternionf().rotationY(ThreadLocalRandom.current().nextFloat(0, 6.28f)));
+        looks.put(m.id, model(plugin, at, "pusher_pile_1", c, MEDAL, spin));
+        plains.put(m.id, plain(plugin, at, Material.GOLD_BLOCK, c, PLAIN_MEDAL));
+        sent.put(m.id, c);
+    }
+
+    /** Every medal that moved glides to where it is now, over the next step. */
+    private void showMoves() {
+        for (MedalTable.Medal m : table.medals()) {
+            Vector3f c = where(m);
+            Vector3f was = sent.get(m.id);
+            if (was == null || was.distanceSquared(c) < 0.0015f * 0.0015f) continue;
+            sent.put(m.id, c);
+            ItemDisplay d = looks.get(m.id);
+            if (d != null) glide(d, modelAt(c, MEDAL, spins.get(m.id)), EVERY);
+            BlockDisplay b = plains.get(m.id);
+            if (b != null) glide(b, box(c, PLAIN_MEDAL, null, 0), EVERY);
         }
     }
 
@@ -310,8 +299,8 @@ final class PusherMachine extends Machine {
         showLamps();
     }
 
-    /** The lane the player looks at on the table (or, looking up, the one in front of them). */
-    private int aim(Player p) {
+    /** Where across the table the player looks (or, looking up, straight in front of them), as far as the launcher goes. */
+    private float aim(Player p) {
         double[][] eye = eyeInFrame(p);
         double[] o = eye[0], d = eye[1];
         double x;
@@ -322,7 +311,7 @@ final class PusherMachine extends Machine {
             double t = d[2] < -0.05 ? (0.48 - o[2]) / d[2] : 0;
             x = o[0] + t * d[0];
         }
-        return Math.max(0, Math.min(Pusher.LANES - 1, (int) Math.floor(x / LANE + Pusher.LANES / 2.0)));
+        return (float) Math.max(-REACH, Math.min(REACH, x));
     }
 
     private void drop(LuckyArcadePlugin plugin, Player p) {
@@ -330,42 +319,78 @@ final class PusherMachine extends Machine {
         else banked--;
         lastDrop = tickNo;
         quietSince = tickNo;
-        int lane = launcherLane < 0 ? aimLane : launcherLane;
+        float x = Float.isNaN(launcherX) ? aimX : launcherX;
         World w = sign.getWorld();
-        w.playSound(at(w, laneX(lane), LAUNCHER_Y, LAUNCHER_Z), Sound.BLOCK_CHAIN_HIT, 0.8f, 1.6f);
+        w.playSound(at(w, x, LAUNCHER_Y, LAUNCHER_Z), Sound.BLOCK_CHAIN_HIT, 0.8f, 1.6f);
         // The medal passes the pocket's height a few ticks after it leaves the launcher.
         float pocketThen = pocketX(tickNo + 5);
-        if (Math.abs(pocketThen - laneX(lane)) < POCKET_CATCH) {
-            intoPocket(plugin, p, lane, pocketThen);
+        if (Math.abs(pocketThen - x) < POCKET_CATCH) {
+            intoPocket(plugin, p, x, pocketThen);
         } else {
-            fall(plugin, lane, LAUNCHER_Y - 0.02f, 8);
+            fall(plugin, x, LAUNCHER_Y - 0.02f, LAUNCHER_Z + 0.06f, LAND_Z, 8);
         }
         showSign(plugin);
     }
 
-    /** The medal drops into the pocket: a spin of the slot is stocked. */
-    private void intoPocket(LuckyArcadePlugin plugin, Player p, int lane, float x) {
+    /**
+     * A medal falls from ({@code x}, {@code fromY}, {@code fromZ}) and lands at depth {@code z}, in {@code ticks}: on the
+     * plate or the table, whichever is under it then. The falling medal stays as its look on the table.
+     */
+    private void fall(LuckyArcadePlugin plugin, float x, float fromY, float fromZ, float z, int ticks) {
         World w = sign.getWorld();
         Location at = base(w);
-        Vector3f from = new Vector3f(laneX(lane), LAUNCHER_Y - 0.02f, LAUNCHER_Z + 0.06f);
-        ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, 1, new Quaternionf().rotationX(1.2f));
-        BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, new Vector3f(0.13f, 0.02f, 0.13f));
-        Vector3f to = new Vector3f(x, POCKET_Y + 0.02f, POCKET_Z);
+        Vector3f from = new Vector3f(x, fromY, fromZ);
+        Quaternionf flat = new Quaternionf().rotationY(ThreadLocalRandom.current().nextFloat(0, 6.28f));
+        ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, MEDAL, new Quaternionf(flat).rotateX(1.2f));
+        BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, PLAIN_MEDAL);
+        falling++;
+        // Where it will be when it lands (the plate may have moved on by then; close enough for the fall).
+        float landY = z < plateZ() ? PLATE_TOP : FIELD_Y + 0.006f;
+        Vector3f to = new Vector3f(x, landY, z);
+        // A new display has to reach the player before it can glide; moved at once it would just jump there.
+        later(plugin, () -> {
+            glide(coin, modelAt(to, MEDAL, flat), ticks);
+            glide(plainCoin, box(to, PLAIN_MEDAL, null, 0), ticks);
+        }, 3);
+        later(plugin, () -> {
+            falling--;
+            if (table == null || !spawned()) {
+                remove(coin);
+                remove(plainCoin);
+                return;
+            }
+            MedalTable.Medal m = table.drop(x, z);
+            looks.put(m.id, coin);
+            plains.put(m.id, plainCoin);
+            spins.put(m.id, flat);
+            sent.put(m.id, to);
+            w.playSound(at(w, x, FIELD_Y, z), Sound.BLOCK_CHAIN_STEP, 0.7f, 1.8f);
+        }, ticks + 3L);
+    }
+
+    /** The medal drops into the pocket: a spin of the slot is stocked. */
+    private void intoPocket(LuckyArcadePlugin plugin, Player p, float x, float pocketAt) {
+        World w = sign.getWorld();
+        Location at = base(w);
+        Vector3f from = new Vector3f(x, LAUNCHER_Y - 0.02f, LAUNCHER_Z + 0.06f);
+        ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, MEDAL, new Quaternionf().rotationX(1.2f));
+        BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, PLAIN_MEDAL);
+        Vector3f to = new Vector3f(pocketAt, POCKET_Y + 0.02f, POCKET_Z);
         falling++;
         later(plugin, () -> {
-            glide(coin, modelAt(to, 0.8f, new Quaternionf().rotationX(1.4f)), 4);
-            glide(plainCoin, box(to, new Vector3f(0.1f, 0.02f, 0.1f), null, 0), 4);
+            glide(coin, modelAt(to, MEDAL * 0.8f, new Quaternionf().rotationX(1.4f)), 4);
+            glide(plainCoin, box(to, new Vector3f(0.08f, 0.02f, 0.08f), null, 0), 4);
         }, 3);
         later(plugin, () -> {
             remove(coin);
             remove(plainCoin);
             falling--;
             if (!spawned()) return;
-            Location in = at(w, x, POCKET_Y, POCKET_Z);
+            Location in = at(w, pocketAt, POCKET_Y, POCKET_Z);
             w.playSound(in, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.6f);
             w.playSound(in, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
             w.spawnParticle(Particle.WAX_ON, in, 8, 0.06, 0.04, 0.06, 0.05);
-            if (stock < STOCK_MAX) stock++;
+            if (stock < LAMPS) stock++;
             else banked++; // the stock is full: the medal comes back instead
             showLamps();
             if (p.isOnline()) p.sendActionBar(plugin.lang().get(p, "pusher.pocket"));
@@ -373,41 +398,15 @@ final class PusherMachine extends Machine {
         }, 8);
     }
 
-    /** A medal falls from {@code fromY} over {@code lane} onto the back row, in {@code ticks}. */
-    private void fall(LuckyArcadePlugin plugin, int lane, float fromY, int ticks) {
-        World w = sign.getWorld();
-        Location at = base(w);
-        Vector3f from = new Vector3f(laneX(lane), fromY, LAUNCHER_Z + 0.06f);
-        Vector3f to = new Vector3f(laneX(lane), FIELD_Y + 0.05f, rowZ(0));
-        ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, 1, new Quaternionf().rotationX(1.2f));
-        BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, new Vector3f(0.13f, 0.02f, 0.13f));
-        falling++;
-        // A new display has to reach the player before it can glide; moved at once it would just jump there.
-        later(plugin, () -> {
-            glide(coin, modelAt(to, 1, new Quaternionf()), ticks);
-            glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), ticks);
-        }, 3);
-        later(plugin, () -> {
-            remove(coin);
-            remove(plainCoin);
-            falling--;
-            if (table == null || !spawned()) return;
-            table.drop(lane);
-            showTable(plugin);
-            w.playSound(at(w, laneX(lane), FIELD_Y, rowZ(0)), Sound.BLOCK_CHAIN_STEP, 0.7f, 1.8f);
-        }, ticks + 4L);
-    }
-
-    /** A shower of {@code n} medals from the roof across the table. */
+    /** A shower of {@code n} medals from the roof onto the table. */
     private void shower(LuckyArcadePlugin plugin, int n) {
         World w = sign.getWorld();
-        Location top = at(w, 0, 1.6f, -0.3f);
-        w.spawnParticle(Particle.WAX_ON, top, 30, 0.5, 0.2, 0.3, 0.2);
+        w.spawnParticle(Particle.WAX_ON, at(w, 0, 1.6f, -0.2f), 30, 0.5, 0.1, 0.3, 0.2);
         ThreadLocalRandom r = ThreadLocalRandom.current();
         for (int k = 0; k < n; k++) {
-            int lane = r.nextInt(Pusher.LANES);
+            float x = r.nextFloat(-0.5f, 0.5f), z = r.nextFloat(-0.3f, 0.1f);
             later(plugin, () -> {
-                if (spawned()) fall(plugin, lane, 1.65f, 12);
+                if (spawned()) fall(plugin, x, 1.65f, z - 0.1f, z, 12);
             }, 6L + k * 3L);
         }
     }
@@ -420,29 +419,21 @@ final class PusherMachine extends Machine {
         }
         tickNo++;
         World w = sign.getWorld();
-        // The plate: out over the first half of the stroke, back over the second. The shove counts at the front.
         int phase = tickNo % STROKE;
+        // The plate: out over the first half of the stroke, back over the second.
         if (phase == 0) movePlate(PLATE_OUT, STROKE / 2);
-        // Once the plate's front reaches the medals lying in front of it, they are pushed along with it.
-        if (phase == CONTACT) {
-            for (int l = 0; l < Pusher.LANES; l++) {
-                if (table.coins(0, l) == 0) continue;
-                glide(piles[0][l], modelAt(new Vector3f(cell(0, l)).add(0, 0, PLATE_OUT - PLATE_IN - (rowZ(0) - PLATE_IN - 0.07f)), 1, spins[0][l]),
-                        STROKE / 2 - CONTACT);
-            }
-        }
-        if (phase == STROKE / 2) {
-            movePlate(PLATE_IN, STROKE / 2);
-            Pusher.Push push = table.push(state == State.PLAYING);
-            showTable(plugin, true);
-            payOut(plugin, push);
+        if (phase == STROKE / 2) movePlate(PLATE_IN, STROKE / 2);
+        // The table moves every other tick, to where the plate will be by the next.
+        if (phase % EVERY == 0) {
+            List<MedalTable.Fall> falls = table.step(MedalTable.plateAt(phase / EVERY + 1), state == State.PLAYING);
+            showMoves();
+            payOut(plugin, falls);
         }
         // The pocket slides to and fro (sent every other tick, gliding between).
         if (tickNo % 2 == 0 && pocket != null && pocket.isValid()) {
-            glide(pocket, modelAt(new Vector3f(pocketX(tickNo + 2), POCKET_Y, POCKET_Z), 1, new Quaternionf()), 2);
-            if (plainPocket != null && plainPocket.isValid()) {
-                glide(plainPocket, box(new Vector3f(pocketX(tickNo + 2), POCKET_Y, POCKET_Z), new Vector3f(0.18f, 0.06f, 0.14f), null, 0), 2);
-            }
+            Vector3f c = new Vector3f(pocketX(tickNo + 2), POCKET_Y, POCKET_Z);
+            glide(pocket, modelAt(c, 1, new Quaternionf()), 2);
+            if (plainPocket != null && plainPocket.isValid()) glide(plainPocket, box(c, new Vector3f(0.18f, 0.06f, 0.14f), null, 0), 2);
         }
         if (state != State.PLAYING) return;
         spinSlot(plugin);
@@ -452,12 +443,12 @@ final class PusherMachine extends Machine {
             return;
         }
         if (tickNo % 2 == 0) {
-            aimLane = aim(p);
-            if (aimLane != launcherLane) {
-                launcherLane = aimLane;
-                glide(launcher, modelAt(new Vector3f(laneX(aimLane), LAUNCHER_Y, LAUNCHER_Z), 1, new Quaternionf()), 3);
+            aimX = aim(p);
+            if (Float.isNaN(launcherX) || Math.abs(aimX - launcherX) > 0.01f) {
+                launcherX = aimX;
+                glide(launcher, modelAt(new Vector3f(launcherX, LAUNCHER_Y, LAUNCHER_Z), 1, new Quaternionf()), 2);
                 if (marker != null && marker.isValid()) {
-                    marker.setTransformation(box(new Vector3f(laneX(aimLane), FIELD_Y + 0.11f, rowZ(0) + 0.04f), new Vector3f(0.18f, 0.006f, 0.13f), null, 0));
+                    marker.setTransformation(box(new Vector3f(launcherX, PLATE_TOP + 0.004f, LAND_Z), new Vector3f(0.11f, 0.006f, 0.11f), null, 0));
                 }
             }
         }
@@ -469,7 +460,7 @@ final class PusherMachine extends Machine {
 
     private void movePlate(float z, int ticks) {
         glide(plate, modelAt(new Vector3f(0, FIELD_Y + 0.01f, z), 1, new Quaternionf()), ticks);
-        if (plainPlate != null && plainPlate.isValid()) glide(plainPlate, box(new Vector3f(0, FIELD_Y + 0.07f, z - 0.25f), new Vector3f(1.19f, 0.12f, 0.5f), null, 0), ticks);
+        if (plainPlate != null && plainPlate.isValid()) glide(plainPlate, box(plainPlateAt(z), new Vector3f(1.19f, 0.12f, 0.5f), null, 0), ticks);
     }
 
     /** The slot: start a stocked spin, turn the reels, stop them one by one, then pay. */
@@ -524,68 +515,76 @@ final class PusherMachine extends Machine {
 
     /** One lamp for each spin waiting. */
     private void showLamps() {
-        for (int l = 0; l < Pusher.LANES; l++) {
+        for (int l = 0; l < LAMPS; l++) {
             BlockDisplay d = lamps[l];
-            if (d == null || !d.isValid()) continue;
-            boolean on = l < stock;
-            d.setBrightness(on ? ON : OFF);
+            if (d != null && d.isValid()) d.setBrightness(l < stock ? ON : OFF);
         }
     }
 
-    /** Medals over the front edge drop into the tray (the player's, if one is playing); those at the sides into the gutters. */
-    private void payOut(LuckyArcadePlugin plugin, Pusher.Push push) {
+    /**
+     * Medals over the front edge slide down the chute into the tray (the player's, if one is playing); those over a side
+     * drop into the gutter.
+     */
+    private void payOut(LuckyArcadePlugin plugin, List<MedalTable.Fall> falls) {
+        if (falls.isEmpty()) return;
         World w = sign.getWorld();
-        Location at = base(w);
-        int[] byLane = push.wonByLane();
-        int k = 0;
-        for (int l = 0; l < Pusher.LANES; l++) {
-            for (int n = 0; n < byLane[l]; n++) {
-                Vector3f from = new Vector3f(laneX(l), FIELD_Y + 0.02f, EDGE_Z - 0.02f);
-                ThreadLocalRandom jr = ThreadLocalRandom.current();
-                Vector3f to = new Vector3f(laneX(l) * 0.8f + jr.nextFloat(-0.06f, 0.06f), TRAY_Y + 0.005f + (tray.size() / 2 % 3) * 0.012f,
-                        FRONT + 0.1f + jr.nextFloat(-0.04f, 0.04f));
-                long delay = k++ * 2L;
+        int got = 0;
+        boolean lost = false;
+        ThreadLocalRandom jr = ThreadLocalRandom.current();
+        for (MedalTable.Fall f : falls) {
+            int mid = f.medal().id;
+            ItemDisplay coin = looks.remove(mid);
+            BlockDisplay plainCoin = plains.remove(mid);
+            Quaternionf turned = spins.remove(mid);
+            Quaternionf spin = turned == null ? new Quaternionf() : turned;
+            sent.remove(mid);
+            float x = (float) f.medal().x();
+            if (!f.won()) {
+                lost = true;
+                Vector3f down = new Vector3f(Math.signum(x) * 0.69f, FIELD_Y - 0.25f, (float) f.medal().z());
+                glide(coin, modelAt(down, MEDAL, new Quaternionf(spin).rotateZ(1.3f)), 5);
+                glide(plainCoin, box(down, PLAIN_MEDAL, null, 0), 5);
                 later(plugin, () -> {
-                    if (!spawned()) return;
-                    ItemDisplay coin = model(plugin, at, "pusher_pile_1", from, 1, new Quaternionf());
-                    BlockDisplay plainCoin = plain(plugin, at, Material.GOLD_BLOCK, from, new Vector3f(0.13f, 0.02f, 0.13f));
-                    Quaternionf flat = new Quaternionf().rotationY(jr.nextFloat(0, 6.28f));
-                    // Over the edge, down the chute, then out into the tray.
-                    Vector3f mid = new Vector3f(from.x, FIELD_Y - 0.2f, 0.44f);
-                    later(plugin, () -> {
-                        glide(coin, modelAt(mid, 1, new Quaternionf().rotationX(-0.4f)), 3);
-                        glide(plainCoin, box(mid, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 3);
-                    }, 3);
-                    later(plugin, () -> {
-                        glide(coin, modelAt(to, 0.75f, flat), 4);
-                        glide(plainCoin, box(to, new Vector3f(0.13f, 0.02f, 0.13f), null, 0), 4);
-                    }, 6);
-                    later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 10);
-                    if (state == State.PLAYING) {
-                        // It stays in the tray till the game is over (only the latest few).
-                        tray.add(coin);
-                        tray.add(plainCoin);
-                        while (tray.size() > TRAY_SHOWN * 2) remove(tray.poll());
-                    } else {
-                        later(plugin, () -> {
-                            remove(coin);
-                            remove(plainCoin);
-                        }, 30);
-                    }
-                }, delay);
+                    remove(coin);
+                    remove(plainCoin);
+                }, 7);
+                continue;
+            }
+            got++;
+            // Over the edge, down the chute, then out into the tray.
+            Vector3f chute = new Vector3f(x, FIELD_Y - 0.2f, 0.44f);
+            Vector3f to = new Vector3f(x * 0.75f + jr.nextFloat(-0.04f, 0.04f), TRAY_Y + 0.005f + (tray.size() / 2 % 3) * 0.012f,
+                    FRONT + 0.1f + jr.nextFloat(-0.04f, 0.04f));
+            glide(coin, modelAt(chute, MEDAL, new Quaternionf(spin).rotateX(-0.4f)), 4);
+            glide(plainCoin, box(chute, PLAIN_MEDAL, null, 0), 4);
+            later(plugin, () -> {
+                glide(coin, modelAt(to, MEDAL, spin), 4);
+                glide(plainCoin, box(to, PLAIN_MEDAL, null, 0), 4);
+            }, 5);
+            later(plugin, () -> w.playSound(at(w, 0, TRAY_Y, FRONT), Sound.BLOCK_CHAIN_FALL, 0.9f, 1.7f), 9);
+            if (state == State.PLAYING) {
+                // It stays in the tray till the game is over (only the latest few).
+                tray.add(coin);
+                tray.add(plainCoin);
+                while (tray.size() > TRAY_SHOWN * 2) remove(tray.poll());
+            } else {
+                later(plugin, () -> {
+                    remove(coin);
+                    remove(plainCoin);
+                }, 30);
             }
         }
-        if (push.won() > 0 && state == State.PLAYING) {
-            won += push.won();
-            banked += push.won();
+        if (lost) w.playSound(at(w, -0.7f, FIELD_Y, 0), Sound.BLOCK_CHAIN_BREAK, 0.4f, 0.8f);
+        if (got > 0 && state == State.PLAYING) {
+            won += got;
+            banked += got;
             quietSince = tickNo;
             showSign(plugin);
             Player p = Bukkit.getPlayer(player);
-            if (p != null) p.sendActionBar(plugin.lang().get(p, "pusher.won", Lang.tag("n", push.won()), Lang.tag("won", bought + banked)));
-            TextDisplay plus = popText(plugin, at(w, 0, FIELD_Y + 0.3f, EDGE_Z + 0.1f), "<gold><b>+" + push.won(), 0.6f);
+            if (p != null) p.sendActionBar(plugin.lang().get(p, "pusher.won", Lang.tag("n", got), Lang.tag("won", bought + banked)));
+            TextDisplay plus = popText(plugin, at(w, 0, FIELD_Y + 0.3f, EDGE_Z + 0.1f), "<gold><b>+" + got, 0.6f);
             later(plugin, () -> remove(plus), 25);
         }
-        if (push.lost() > 0) w.playSound(at(w, -0.7f, FIELD_Y, 0), Sound.BLOCK_CHAIN_BREAK, 0.4f, 0.8f);
     }
 
     private void end(LuckyArcadePlugin plugin) {
@@ -643,10 +642,11 @@ final class PusherMachine extends Machine {
         plate = launcher = pocket = null;
         plainPlate = marker = plainPocket = null;
         tray.clear();
+        looks.clear();
+        plains.clear();
+        sent.clear();
         sign = null;
-        launcherLane = -1;
-        for (ItemDisplay[] row : piles) java.util.Arrays.fill(row, null);
-        for (BlockDisplay[] row : plainPiles) java.util.Arrays.fill(row, null);
+        launcherX = Float.NaN;
         java.util.Arrays.fill(lamps, null);
     }
 }

@@ -86,23 +86,30 @@ class MachinesTest {
     }
 
     @Test
-    void pusherKeepsEveryMedalAndPaysAboutOneForOne() {
-        Pusher t = new Pusher(new Random(3));
-        int before = t.total(), dropped = 0, won = 0, lost = 0;
+    void medalTableKeepsEveryMedalAndPaysBackLessThanPutIn() {
+        MedalTable t = new MedalTable(new Random(3));
+        int before = t.medals().size(), dropped = 0, won = 0, lost = 0;
         Random r = new Random(4);
-        for (int i = 0; i < 2000; i++) {
-            t.drop(r.nextInt(Pusher.LANES));
-            dropped++;
-            Pusher.Push p = t.push(true);
-            won += p.won();
-            lost += p.lost();
-            for (int row = 1; row < Pusher.ROWS; row++) {
-                for (int l = 0; l < Pusher.LANES; l++) assertTrue(t.coins(row, l) <= Pusher.CAP);
+        for (int stroke = 0; stroke < 300; stroke++) {
+            for (int k = 1; k <= 2 * MedalTable.HALF_STROKE; k++) {
+                if (k % 3 == 0) {
+                    t.drop(r.nextDouble(-0.5, 0.5), -0.66);
+                    dropped++;
+                }
+                for (MedalTable.Fall f : t.step(MedalTable.plateAt(k), true)) {
+                    if (f.won()) won++;
+                    else lost++;
+                }
+                for (MedalTable.Medal m : t.medals()) {
+                    assertTrue(m.z() <= MedalTable.EDGE && Math.abs(m.x()) <= MedalTable.HALF);
+                    if (!m.onPlate()) assertTrue(m.z() >= t.front());
+                }
             }
         }
-        assertEquals(before + dropped, t.total() + won + lost);
+        assertEquals(before + dropped, t.medals().size() + won + lost);
         double back = won / (double) dropped;
-        assertTrue(back > 0.5 && back < 0.85, "won back " + back);
+        assertTrue(back > 0.6 && back < 0.95, "won back " + back);
+        assertTrue(won > lost);
     }
 
     @Test
@@ -162,14 +169,14 @@ class MachinesTest {
     }
 
     @Test
-    void pusherTableIsKeptAsText() {
-        Pusher a = new Pusher(new Random(3));
-        for (int k = 0; k < 7; k++) a.drop(k % Pusher.LANES);
-        Pusher b = Pusher.load(a.save(), new Random(4));
+    void medalTableIsKeptAsText() {
+        MedalTable a = new MedalTable(new Random(3));
+        a.drop(0.1, -0.66);
+        MedalTable b = MedalTable.load(a.save(), new Random(4));
+        assertEquals(a.medals().size(), b.medals().size());
         assertEquals(a.save(), b.save());
-        assertEquals(a.total(), b.total());
         // Something else: a fresh table.
-        assertTrue(Pusher.load("nonsense", new Random(1)).total() > 0);
+        assertTrue(MedalTable.load("nonsense", new Random(1)).medals().size() > 50);
     }
 
     @Test
