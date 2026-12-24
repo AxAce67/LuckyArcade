@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const PORT = Number(process.env.PORT || 25670);
 const CMDS = process.env.CMDS;
-const VERSION = process.env.BOT_VERSION || '1.21.8';
+const VERSION = process.env.BOT_VERSION || '1.21.1';
 export const SET_MONEY = process.env.SET_MONEY || 'ballast set {player} {amount}';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export const say = c => fs.appendFileSync(CMDS, c + '\n');
@@ -55,3 +55,4 @@ export const place = async (b, kind, ahead = 3) => {
   }
   return null;
 };
+export const balance = async b => { b.lines = []; b.chat('/bal'); const l = await waitLine(b, /(Balance|所持金).*¥[0-9,]+/); return l ? number(l.match(/¥[0-9,]+/)?.[0] ?? '') : NaN; };

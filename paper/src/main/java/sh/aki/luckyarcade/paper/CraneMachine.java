@@ -725,8 +725,16 @@ final class CraneMachine extends Machine {
         if (spawned()) board.text(MiniText.of(sign(plugin, !wins.isEmpty() ? "sign.crane.won" : "sign.crane.missed")));
     }
 
+    /** What the game calls it: the name given on an anvil, the item's own, or the kind's in the player's language. */
+    private static Component called(ItemStack item) {
+        var meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName()) return meta.displayName();
+        if (meta != null && meta.hasItemName()) return meta.itemName();
+        return Component.translatable(item.translationKey());
+    }
+
     static Component name(ItemStack item) {
-        Component n = item.effectiveName();
+        Component n = called(item);
         return item.getAmount() > 1 ? n.append(Component.text(" ×" + item.getAmount())) : n;
     }
 

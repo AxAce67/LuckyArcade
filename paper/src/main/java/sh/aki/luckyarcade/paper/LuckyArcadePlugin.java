@@ -62,6 +62,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(machines, this);
         getServer().getPluginManager().registerEvents(new Controls(this), this);
+        watchKeys();
         getServer().getPluginManager().registerEvents(looks, this);
         getServer().getPluginManager().registerEvents(pack, this);
         ArcadeCommand command = new ArcadeCommand(this);
@@ -120,15 +121,26 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         machines.respawn();
     }
 
+    /** At the video game cabinet the movement keys steer (the player sits, so they don't walk). */
+    private void watchKeys() {
+        try {
+            Class.forName("org.bukkit.event.player.PlayerInputEvent");
+        } catch (ClassNotFoundException e) {
+            getServer().getScheduler().runTaskTimer(this, new OldKeys(this), 1, 1);
+            return;
+        }
+        getServer().getPluginManager().registerEvents(new KeyEvents((p, now, was) -> {
+            if (machines.playedBy(p) instanceof RetroMachine retro) retro.input(this, p, now, was);
+        }), this);
+    }
+
     Looks looks() {
         return looks;
     }
 
     /** An item that shows the model luckyarcade:{@code name} from the pack. */
     org.bukkit.inventory.ItemStack model(String name) {
-        org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
-        item.editMeta(m -> m.setItemModel(new NamespacedKey("luckyarcade", name)));
-        return item;
+        return Pictures.item(name);
     }
 
     /** Takes the money for a go at {@code game}; says why not when it can't. */

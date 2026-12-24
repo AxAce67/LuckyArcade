@@ -32,6 +32,7 @@ import sh.aki.luckyarcade.core.Tickets;
 import sh.aki.luckyarcade.core.screen.BlocksGame;
 import sh.aki.luckyarcade.core.screen.BricksGame;
 import sh.aki.luckyarcade.core.screen.DodgeGame;
+import sh.aki.luckyarcade.core.screen.Keys;
 import sh.aki.luckyarcade.core.screen.MergeGame;
 import sh.aki.luckyarcade.core.screen.ScreenGame;
 import sh.aki.luckyarcade.core.screen.SnakeGame;
@@ -90,7 +91,7 @@ final class RetroMachine extends Machine {
     private String playerName;
     private int stateTick;
     /** The keys the player holds now, from the last input they sent. */
-    private org.bukkit.Input keys;
+    private Keys keys;
     /** When the player last sneaked to stand up; a second sneak soon after really stands them up. */
     private int standAsked = -1000;
     /** Sneaked a second time soon after the first: really standing up. */
@@ -319,9 +320,9 @@ final class RetroMachine extends Machine {
 
     /** The keys held now (only the player's own, and only while playing). */
     private ScreenGame.Held held() {
-        org.bukkit.Input k = keys;
+        Keys k = keys;
         if (k == null) return ScreenGame.Held.NONE;
-        return new ScreenGame.Held(k.isForward(), k.isBackward(), k.isLeft(), k.isRight(), k.isJump());
+        return new ScreenGame.Held(k.forward(), k.backward(), k.left(), k.right(), k.jump());
     }
 
     private boolean seated() {
@@ -472,13 +473,13 @@ final class RetroMachine extends Machine {
      * The stick leans the way the movement keys push it (W away from the player, towards the screen), and a button sinks
      * and lights while its key is down: the cyan one Space, the pink one sneak. {@code null}: everything let go.
      */
-    private void moveControls(org.bukkit.Input in) {
-        float fz = in == null ? 0 : (in.isForward() ? -1 : 0) + (in.isBackward() ? 1 : 0);
-        float fx = in == null ? 0 : (in.isRight() ? 1 : 0) + (in.isLeft() ? -1 : 0);
+    private void moveControls(Keys in) {
+        float fz = in == null ? 0 : (in.forward() ? -1 : 0) + (in.backward() ? 1 : 0);
+        float fx = in == null ? 0 : (in.right() ? 1 : 0) + (in.left() ? -1 : 0);
         // Leaning the top towards -z is a turn about x by minus the angle; towards +x, about z by minus the angle.
         Quaternionf lean = new Quaternionf().rotateX(TILT * fz).rotateZ(-TILT * fx);
         glide(stick, modelAt(STICK, PART, lean), 2);
-        boolean[] down = {in != null && in.isJump(), in != null && in.isSneak()};
+        boolean[] down = {in != null && in.jump(), in != null && in.sneak()};
         for (int i = 0; i < 2; i++) {
             ItemDisplay b = buttons[i];
             if (b == null || !b.isValid()) continue;
@@ -504,13 +505,13 @@ final class RetroMachine extends Machine {
     }
 
     /** The keys changed: in the menu W and S choose and Space starts; in a game, each key going down goes to it. */
-    void input(LuckyArcadePlugin plugin, Player p, org.bukkit.Input in, org.bukkit.Input was) {
+    void input(LuckyArcadePlugin plugin, Player p, Keys in, Keys was) {
         if (!p.getUniqueId().equals(player)) return;
         keys = in;
         moveControls(in);
         if (state == State.SEATED) {
-            int move = (in.isBackward() && !was.isBackward() || in.isRight() && !was.isRight() ? 1 : 0)
-                    - (in.isForward() && !was.isForward() || in.isLeft() && !was.isLeft() ? 1 : 0);
+            int move = (in.backward() && !was.backward() || in.right() && !was.right() ? 1 : 0)
+                    - (in.forward() && !was.forward() || in.left() && !was.left() ? 1 : 0);
             if (move != 0) {
                 choice = Math.floorMod(choice + move, ENTRIES.size());
                 explain(plugin, p);
@@ -518,13 +519,13 @@ final class RetroMachine extends Machine {
                 drawMenu(plugin, Bukkit.getCurrentTick() - stateTick);
                 send(p.getWorld());
             }
-            if (in.isJump() && !was.isJump()) startGame(plugin, p);
+            if (in.jump() && !was.jump()) startGame(plugin, p);
             return;
         }
         if (state != State.PLAYING && state != State.COUNTDOWN || game == null) return;
         // Sneak during a game: the first press only asks; a second within 3 seconds stands up. (Counted here, by key
         // presses: the game tries to get a sneaking player off every tick while the key is held.)
-        if (in.isSneak() && !was.isSneak()) {
+        if (in.sneak() && !was.sneak()) {
             int now = Bukkit.getCurrentTick();
             if (now - standAsked > 60) {
                 standAsked = now;
@@ -534,11 +535,11 @@ final class RetroMachine extends Machine {
             }
         }
         if (state != State.PLAYING) return;
-        if (in.isForward() && !was.isForward()) game.press(ScreenGame.Key.UP);
-        if (in.isBackward() && !was.isBackward()) game.press(ScreenGame.Key.DOWN);
-        if (in.isLeft() && !was.isLeft()) game.press(ScreenGame.Key.LEFT);
-        if (in.isRight() && !was.isRight()) game.press(ScreenGame.Key.RIGHT);
-        if (in.isJump() && !was.isJump()) game.press(ScreenGame.Key.ACTION);
+        if (in.forward() && !was.forward()) game.press(ScreenGame.Key.UP);
+        if (in.backward() && !was.backward()) game.press(ScreenGame.Key.DOWN);
+        if (in.left() && !was.left()) game.press(ScreenGame.Key.LEFT);
+        if (in.right() && !was.right()) game.press(ScreenGame.Key.RIGHT);
+        if (in.jump() && !was.jump()) game.press(ScreenGame.Key.ACTION);
     }
 
     /**

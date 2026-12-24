@@ -34,7 +34,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
  * The resource pack: models and pictures from plugins/LuckyArcade/pack/, plus an item definition for each model, so
- * an item whose item_model is luckyarcade:&lt;name&gt; shows it. No vanilla item is changed.
+ * an item whose item_model is luckyarcade:&lt;name&gt; shows it. No vanilla item is changed (before 1.21.4 one is, see
+ * {@link Pictures}).
  */
 final class Pack implements Listener {
     static final UUID ID = UUID.nameUUIDFromBytes("luckyarcade:pack".getBytes(StandardCharsets.UTF_8));
@@ -158,16 +159,20 @@ final class Pack implements Listener {
         return changed;
     }
 
-    /** assets/luckyarcade/items/&lt;name&gt;.json for each model in assets/luckyarcade/models/item/. */
+    /** assets/luckyarcade/items/&lt;name&gt;.json for each model in assets/luckyarcade/models/item/ (before 1.21.4: one file for all, see {@link Pictures}). */
     private static Map<String, byte[]> itemDefinitions(Map<String, byte[]> files) {
         Map<String, byte[]> out = new TreeMap<>();
         String models = "assets/luckyarcade/models/item/";
+        java.util.List<String> names = new java.util.ArrayList<>();
         for (String f : files.keySet()) {
             if (!f.startsWith(models) || !f.endsWith(".json")) continue;
             String name = f.substring(models.length(), f.length() - 5);
+            names.add(name);
+            if (!Pictures.BY_NAME) continue;
             String json = "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"luckyarcade:item/" + name + "\"}}";
             out.put("assets/luckyarcade/items/" + name + ".json", json.getBytes(StandardCharsets.UTF_8));
         }
+        if (!Pictures.BY_NAME) out.put(Pictures.NUMBERED_FILE, Pictures.numberedModel(names).getBytes(StandardCharsets.UTF_8));
         return out;
     }
 
@@ -225,7 +230,7 @@ final class Pack implements Listener {
     private String url(Player p, Settings.PackSettings s) {
         if (!s.url().isEmpty()) return s.url();
         String host = null;
-        InetSocketAddress virtual = p.getConnection().getVirtualHost();
+        InetSocketAddress virtual = p.getVirtualHost();
         if (virtual != null) host = virtual.getHostString();
         if (host == null || host.isBlank()) host = Bukkit.getIp();
         if (host == null || host.isBlank()) host = "localhost";
