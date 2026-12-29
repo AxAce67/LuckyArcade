@@ -89,16 +89,26 @@ final class PrizeMenu implements Menu {
             draw();
             return;
         }
-        if (!plugin.book().take(player, p.tickets())) {
+        if (plugin.book().tickets(player) < p.tickets()) {
             plugin.lang().send(player, "prize.short", Lang.tag("need", p.tickets() - plugin.book().tickets(player)));
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.8f);
             return;
         }
-        LuckyArcadePlugin.give(player, p.item());
+        if (!plugin.deliverPrizes(player, false) || player.getInventory().firstEmpty() < 0) {
+            plugin.lang().send(player, "prize.space");
+            return;
+        }
+        if (!plugin.book().reserve(player.getUniqueId(), p.tickets(), p.item().clone())) {
+            plugin.lang().send(player, "prize.failed");
+            return;
+        }
+        if (!plugin.deliverPrizes(player, false)) {
+            plugin.lang().send(player, "prize.waiting");
+            return;
+        }
         plugin.lang().send(player, "prize.got", Lang.tag("prize", CraneMachine.name(p.item())), Lang.tag("tickets", p.tickets()),
                 Lang.tag("total", plugin.book().tickets(player)));
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
-        Bukkit.getScheduler().runTaskLater(plugin, plugin.book()::save, 1);
         draw();
     }
 

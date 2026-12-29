@@ -243,10 +243,15 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
         if (e.getInventory().getHolder(false) instanceof Menu menu) menu.close();
     }
 
+    boolean deliverPrizes(Player p, boolean joined) {
+        return book.deliver(p, new NamespacedKey(this, "counter_receipt"), joined);
+    }
+
     /** Prizes won while they were away. */
     @EventHandler
     public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
         Player p = e.getPlayer();
+        if (!deliverPrizes(p, true)) lang.send(p, "prize.waiting");
         var held = book.takeHeld(p);
         if (held.isEmpty()) return;
         for (ItemStack item : held) {

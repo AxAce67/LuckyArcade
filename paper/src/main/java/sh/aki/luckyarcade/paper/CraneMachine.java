@@ -45,11 +45,6 @@ final class CraneMachine extends Machine {
     private static final float SPEED = 0.025f;
     /** The claw's new place is sent every STEP ticks and glides there in STEP ticks, so it moves at an even pace. */
     private static final int STEP = 2;
-    /**
-     * A held right-click repeats every 4 ticks, so each press lets the claw move for 4 ticks: let go, and it stops
-     * where it was when the button came up, instead of running on until the presses are missed.
-     */
-    private static final int PER_PRESS = 4;
     private static final int PRIZES = 7;
     private static final float PRIZE = 0.15f;
     /** How far under the claw's hub a held prize's bottom hangs. */
@@ -101,25 +96,14 @@ final class CraneMachine extends Machine {
     private float clawX = CHUTE_X, clawZ = CHUTE_Z, clawY = CEILING - 0.2f;
     private boolean open = true;
     private Entity button1, button2;
-    /** The last press of the button being held, in ticks; and whether the claw goes back on its own (time ran out). */
-    private int held;
+    private final ClawButton button = new ClawButton();
     private boolean auto;
-    /** When the hold going on began; whether the claw has moved in this step; (taps are told about once each). */
-    private int holdStart;
-    private boolean moved;
     /** The tick of the press that paid for this go. */
     private int startTick;
     /** The buttons' tops: models from the pack, and plain blocks; they light up and go in when pressed. */
     private ItemDisplay cap1, cap2;
     private BlockDisplay plainButton1, plainButton2;
     private static final float BUTTON_Z = 0.31f;
-    /** Ticks without a press before a button counts as let go: a held right-click repeats every 4. */
-    private static final int HOLD_GAP = 6;
-    /**
-     * Before the claw has moved, how long to wait for a second press before calling the first a tap: longer than
-     * HOLD_GAP, so a slow network never makes a hold look like a tap.
-     */
-    private static final int TAP_WAIT = 12;
     /** A mark on the floor right under the claw, so the player sees where it will come down. */
     private BlockDisplay shadow;
     private ItemDisplay mark;
@@ -237,7 +221,7 @@ final class CraneMachine extends Machine {
             case BACK -> auto ? 0 : 2;
             default -> 0;
         };
-        boolean down = (state == State.RIGHT || state == State.BACK) && !auto && now - held <= HOLD_GAP && held > holdStart;
+        boolean down = (state == State.RIGHT || state == State.BACK) && !auto && button.down(now);
         for (int n = 1; n <= 2; n++) {
             boolean on = active == n;
             int light = !on ? 10 : down || state == State.IDLE || (now / 8) % 2 == 0 ? 15 : 12;
@@ -368,32 +352,15 @@ final class CraneMachine extends Machine {
         }
         int now = Bukkit.getCurrentTick();
         if (part == button1 && state == State.RIGHT || part == button2 && state == State.BACK && !auto) {
-            hold(now);
+            button.press(now);
         } else if (part == button2 && state == State.WAIT) {
             state = State.BACK;
             auto = false;
-            moved = false;
-            holdStart = held = now;
+            button.start(now);
             World w = p.getWorld();
             w.playSound(base(w), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.8f, 1.4f);
         }
         showButtons();
-    }
-
-    /** Another press of the button in use: the start of a new hold, or the same one going on. */
-    private void hold(int now) {
-        if (now - held > (moved ? HOLD_GAP : TAP_WAIT)) {
-            holdStart = now;
-        }
-        held = now;
-    }
-
-    /**
-     * Whether the claw moves this tick: from the second press of a hold on (a single tap does nothing), and only
-     * until the next press is due.
-     */
-    private boolean moving(int now) {
-        return held > holdStart && now - held <= PER_PRESS;
     }
 
     /** Whether the player has been told once to hold the buttons (kept with the player, so only ever once). */
@@ -427,9 +394,9 @@ final class CraneMachine extends Machine {
         player = p.getUniqueId();
         playerName = p.getName();
         state = State.RIGHT;
-        startTick = holdStart = held = Bukkit.getCurrentTick();
+        startTick = Bukkit.getCurrentTick();
+        button.start(startTick);
         auto = false;
-        moved = false;
         go++;
         endTick = Bukkit.getCurrentTick() + plugin.settings().crane().seconds() * 20;
         World w = p.getWorld();
@@ -443,7 +410,7 @@ final class CraneMachine extends Machine {
     /** Button 1 let go (or the claw at the right end): wait for button 2. */
     private void stop(LuckyArcadePlugin plugin, int seconds) {
         state = State.WAIT;
-        moved = false;
+        button.start(Bukkit.getCurrentTick());
         moveClaw(STEP);
         endTick = Bukkit.getCurrentTick() + seconds * 20;
         World w = board.getWorld();
@@ -463,25 +430,25 @@ final class CraneMachine extends Machine {
         int seconds = plugin.settings().crane().seconds();
         switch (state) {
             case RIGHT -> {
-                if (now - held > HOLD_GAP) {
+                if (button.pastHoldGap(now)) {
                     // Let go after moving: it stops where it is. A tap, or nothing for too long: see below.
-                    if (moved || now >= endTick) {
+                    if (button.hasMoved() || now >= endTick) {
                         stop(plugin, seconds);
                         break;
                     }
-                    if (now - held == TAP_WAIT + 1) {
+                    if (button.tapDue(now)) {
                         // A tap. The first time ever, explain holding. After that it stops the claw where it is,
                         // as on 2; but not the press that paid, so one can pay with a click and then hold.
                         if (!told(plugin, p)) tapped(plugin, p);
-                        else if (held != startTick) {
+                        else if (button.pressedSince(startTick)) {
                             stop(plugin, seconds);
                             break;
                         }
                     }
                 }
-                if (moving(now)) {
+                if (button.moving(now)) {
                     clawX = Math.min(MAX_X, clawX + SPEED);
-                    moved = true;
+                    button.markMoved();
                 }
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);
@@ -489,13 +456,13 @@ final class CraneMachine extends Machine {
             }
             case BACK -> {
                 // Let go after moving it back, or a single tap (no second press in time): it comes down where it is.
-                if (!auto && (moved ? now - held > HOLD_GAP : now - held > TAP_WAIT)) {
+                if (!auto && button.released(now)) {
                     drop(plugin);
                     break;
                 }
-                if (auto || moving(now)) {
+                if (auto || button.moving(now)) {
                     clawZ = Math.max(MIN_Z, clawZ - SPEED);
-                    moved = true;
+                    button.markMoved();
                 }
                 if (now % STEP == 0) moveClaw(STEP);
                 if (now % 4 == 0) board.getWorld().playSound(head.getLocation(), Sound.BLOCK_PISTON_CONTRACT, 0.15f, 2f);

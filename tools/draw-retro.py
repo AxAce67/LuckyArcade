@@ -302,7 +302,8 @@ def speaker():
         for x in range(64):
             hole = x % 3 == 1 and y % 3 == 1
             img.putpixel((x, y), (6, 6, 10, 255) if hole else (46, 44, 58, 255))
-    return img
+    # Both dimensions must be multiples of 16 to preserve four mip levels in the block atlas.
+    return img.resize((128, 16), Image.Resampling.NEAREST)
 
 
 def rounded(m, cx, y0, y1, cz, r, t):

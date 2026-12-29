@@ -13,6 +13,7 @@ val newer: SourceSet by sourceSets.creating
 dependencies {
     // Oldest supported API.
     compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     "newerCompileOnly"("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
     "newerCompileOnly"(project(":core"))
     compileOnly(newer.output)

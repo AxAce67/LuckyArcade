@@ -34,30 +34,42 @@ final class Machines implements Listener {
     }
 
     void load() {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        for (Map<?, ?> m : yaml.getMapList("machines")) {
-            try {
-                Machine t = create(String.valueOf(m.get("kind")), UUID.fromString(String.valueOf(m.get("id"))),
-                        String.valueOf(m.get("world")), ((Number) m.get("x")).intValue(), ((Number) m.get("y")).intValue(),
-                        ((Number) m.get("z")).intValue(), ((Number) m.get("facing")).intValue());
-                if (t == null) throw new IllegalArgumentException("unknown machine");
-                if (m.get("barriers") instanceof List<?> bs) {
-                    t.barriers = new ArrayList<>();
-                    for (Object o : bs) {
-                        List<?> xyz = (List<?>) o;
-                        t.barriers.add(new int[] {((Number) xyz.get(0)).intValue(), ((Number) xyz.get(1)).intValue(), ((Number) xyz.get(2)).intValue()});
-                    }
-                }
-                machines.put(t.id, t);
-            } catch (RuntimeException e) {
-                plugin.getLogger().warning("Skipping a bad entry in machines.yml: " + m);
-            }
-        }
+        machines.putAll(readMachines(file));
         // Leftovers from a crash: parts are not saved with chunks, but be sure.
         for (World w : Bukkit.getWorlds()) {
             for (Entity e : w.getEntities()) if (Machine.isPart(plugin, e)) e.remove();
         }
         spawnLoaded();
+    }
+
+    static Map<UUID, Machine> readMachines(File file) {
+        Map<UUID, Machine> machines = new LinkedHashMap<>();
+        YamlConfiguration yaml = DataFile.read(file, "machines");
+        if (file.exists() && (!yaml.isList("machines")
+                || yaml.getList("machines", List.of()).size() != yaml.getMapList("machines").size()))
+            throw new IllegalStateException("Invalid machines.yml");
+        for (Map<?, ?> m : yaml.getMapList("machines")) {
+            try {
+                Machine t = create(String.valueOf(m.get("kind")), UUID.fromString(String.valueOf(m.get("id"))),
+                        String.valueOf(m.get("world")), ((Number) m.get("x")).intValue(), ((Number) m.get("y")).intValue(),
+                        ((Number) m.get("z")).intValue(), ((Number) m.get("facing")).intValue());
+                if (t == null || !(m.get("world") instanceof String world) || world.isBlank()
+                        || machines.containsKey(t.id) || m.containsKey("barriers") && !(m.get("barriers") instanceof List<?>))
+                    throw new IllegalArgumentException("Unknown, duplicate or damaged machine");
+                if (m.get("barriers") instanceof List<?> bs) {
+                    t.barriers = new ArrayList<>();
+                    for (Object o : bs) {
+                        if (!(o instanceof List<?> xyz) || xyz.size() != 3)
+                            throw new IllegalArgumentException("Invalid barrier");
+                        t.barriers.add(new int[] {((Number) xyz.get(0)).intValue(), ((Number) xyz.get(1)).intValue(), ((Number) xyz.get(2)).intValue()});
+                    }
+                }
+                machines.put(t.id, t);
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("Invalid machine in machines.yml: " + m, e);
+            }
+        }
+        return machines;
     }
 
     static final java.util.List<String> KINDS = java.util.List.of("crane", "mole", "shooting", "basket", "retro", "stacker", "punch", "hammer", "gacha", "pusher", "hockey", "counter");
@@ -124,7 +136,7 @@ final class Machines implements Listener {
         }
         yaml.set("machines", list);
         try {
-            yaml.save(file);
+            DataFile.write(yaml, file);
         } catch (IOException e) {
             plugin.getLogger().log(Level.WARNING, "Could not save machines.yml", e);
         }
