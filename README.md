@@ -14,7 +14,7 @@ Adds arcade machines and a ticket exchange for prizes (Minecraft plugin, Paper /
 
 Build an arcade with ten machines, from whack-a-mole to air hockey, and a retro cabinet with five more games. Players spend in-game money to play and trade their tickets for prizes you choose.
 
-![The arcade floor](docs/images/hall.jpg)
+![The arcade floor](docs/images/hall-en.jpg)
 
 ## Getting started
 
@@ -31,7 +31,7 @@ Expand a machine for its controls and a demo. To place one, aim at the floor and
 
 Wait for the countdown, then aim at a mole as it pops out of a hole and hit it. A regular mole scores one point and a golden one scores three.
 
-![Whack-a-mole](docs/images/mole.gif)
+![Whack-a-mole](docs/images/mole-en.gif)
 
 </details>
 
@@ -40,7 +40,7 @@ Wait for the countdown, then aim at a mole as it pops out of a hole and hit it. 
 
 Aim at a moving target and left-click to shoot. Higher rows score more. A gold target is worth five points on any row.
 
-![Shooting gallery](docs/images/shooting.gif)
+![Shooting gallery](docs/images/shooting-en.gif)
 
 </details>
 
@@ -49,7 +49,7 @@ Aim at a moving target and left-click to shoot. Higher rows score more. A gold t
 
 Look at the hoop and click to throw. If the ball falls short, aim a little higher on your next shot.
 
-![Basketball](docs/images/basket.gif)
+![Basketball](docs/images/basket-en.gif)
 
 </details>
 
@@ -58,7 +58,7 @@ Look at the hoop and click to throw. If the ball falls short, aim a little highe
 
 Click one end and wait for a friend to join at the other end. Click again to play the computer straight away. Your mallet follows where you look on the table.
 
-![Air hockey](docs/images/hockey.gif)
+![Air hockey](docs/images/hockey-en.gif)
 
 </details>
 
@@ -67,7 +67,7 @@ Click one end and wait for a friend to join at the other end. Click again to pla
 
 Hold right-click on 1 to move the claw right. Release it, then hold 2 to move towards the back. Line up the black mark on the floor with a prize and let go to drop the claw.
 
-![Crane game](docs/images/crane.gif)
+![Crane game](docs/images/crane-en.gif)
 
 </details>
 
@@ -76,7 +76,7 @@ Hold right-click on 1 to move the claw right. Release it, then hold 2 to move to
 
 Click the machine to turn the handle. The colour of the capsule determines how many tickets you get.
 
-![Capsule machine](docs/images/gacha.gif)
+![Capsule machine](docs/images/gacha-en.gif)
 
 </details>
 
@@ -85,7 +85,7 @@ Click the machine to turn the handle. The colour of the capsule determines how m
 
 Look where you want to drop a medal and click. Hit the moving pocket at the back to spin the reels. Sneak and right-click to finish and exchange your winnings for tickets.
 
-![Medal pusher](docs/images/pusher.gif)
+![Medal pusher](docs/images/pusher-en.gif)
 
 </details>
 
@@ -94,7 +94,7 @@ Look where you want to drop a medal and click. Hit the moving pocket at the back
 
 Click to stop the moving lights above the row below. Any overhang falls away, leaving a narrower row to line up next time.
 
-![Stack Up](docs/images/stacker.gif)
+![Stack Up](docs/images/stacker-en.gif)
 
 </details>
 
@@ -103,7 +103,7 @@ Click to stop the moving lights above the row below. Any overhang falls away, le
 
 Left-click the pad when the meter reaches the top. By default, your score is the sum of three punches.
 
-![Punching machine](docs/images/punch.gif)
+![Punching machine](docs/images/punch-en.gif)
 
 </details>
 
@@ -112,7 +112,7 @@ Left-click the pad when the meter reaches the top. By default, your score is the
 
 Click as the moving light reaches the green zone. Stop it dead on to ring the bell at the top of the tower.
 
-![Hammer](docs/images/hammer.gif)
+![Hammer](docs/images/hammer-en.gif)
 
 </details>
 
@@ -127,7 +127,7 @@ Click the cabinet to sit down. Choose a game with W and S, then press Space to p
 
 Steer with W, A, S and D to eat food and grow. Hitting the wall or your own tail ends the game.
 
-![Snake](docs/images/snake.gif)
+![Snake](docs/images/snake-en.gif)
 
 </details>
 
@@ -136,7 +136,7 @@ Steer with W, A, S and D to eat food and grow. Hitting the wall or your own tail
 
 Use W, A, S and D to slide the board. Two matching tiles merge, so two 2s make a 4 and two 4s make an 8.
 
-![Number merge](docs/images/merge.gif)
+![Number merge](docs/images/merge-en.gif)
 
 </details>
 
@@ -145,7 +145,7 @@ Use W, A, S and D to slide the board. Two matching tiles merge, so two 2s make a
 
 Press Space to launch the ball. Move the paddle with A and D to bounce it back and clear the bricks.
 
-![Bricks](docs/images/bricks.gif)
+![Bricks](docs/images/bricks-en.gif)
 
 </details>
 
@@ -154,7 +154,7 @@ Press Space to launch the ball. Move the paddle with A and D to bounce it back a
 
 Move with A and D, rotate with W, and hold S to fall faster. Press Space to drop the piece immediately. A full row disappears.
 
-![Falling blocks](docs/images/blocks.gif)
+![Falling blocks](docs/images/blocks-en.gif)
 
 </details>
 
@@ -163,7 +163,7 @@ Move with A and D, rotate with W, and hold S to fall faster. Press Space to drop
 
 Use A and D to dodge falling rocks. Score a point for every second you survive and five more for each star you collect.
 
-![Dodge](docs/images/dodge.gif)
+![Dodge](docs/images/dodge-en.gif)
 
 </details>
 
@@ -171,7 +171,7 @@ Use A and D to dodge falling rocks. Score a point for every second you survive a
 
 By default, 20 tickets buy 16 cookies. Check your balance with `/arcade tickets`, then run `/arcade prizes` and click the prize you want.
 
-![Trading 20 of 100 tickets for 16 cookies](docs/images/prizes.gif)
+![Trading 20 of 100 tickets for 16 cookies](docs/images/prizes-en.gif)
 
 Use `/arcade place counter` to place a counter. Set `prizes-anywhere` to `false` in `config.yml` to require players to visit it.
 

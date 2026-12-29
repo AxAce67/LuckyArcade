@@ -14,7 +14,7 @@
 
 モグラたたきや射的などの専用台が 10 種類。レトロゲーム機に座ると、さらに 5 種類のゲームで遊べます。プレイヤーはゲーム内のお金で遊び、集めたチケットを景品と交換できます。
 
-![ゲームセンターの店内](docs/images/hall.jpg)
+![ゲームセンターの店内](docs/images/hall-ja.jpg)
 
 ## はじめ方
 
@@ -31,7 +31,7 @@
 
 カウントダウンが終わったら、穴から顔を出したモグラに照準を合わせてたたきます。普通のモグラは 1 点、金色は 3 点です。
 
-![モグラたたき](docs/images/mole.gif)
+![モグラたたき](docs/images/mole-ja.gif)
 
 </details>
 
@@ -40,7 +40,7 @@
 
 動く的に照準を合わせて左クリック。上の段ほど点が高く、金の的はどの段でも 5 点です。
 
-![射的](docs/images/shooting.gif)
+![射的](docs/images/shooting-ja.gif)
 
 </details>
 
@@ -49,7 +49,7 @@
 
 ゴールに向かってクリックするとボールを投げます。手前に落ちたら、少し上を向いて次の球を投げてみてください。
 
-![バスケット](docs/images/basket.gif)
+![バスケット](docs/images/basket-ja.gif)
 
 </details>
 
@@ -58,7 +58,7 @@
 
 片方の席をクリックして、相手が向かい側に入るのを待ちます。ひとりで遊ぶならもう一度クリック。台の上を見回すと、視線に合わせてマレットが動きます。
 
-![エアホッケー](docs/images/hockey.gif)
+![エアホッケー](docs/images/hockey-ja.gif)
 
 </details>
 
@@ -67,7 +67,7 @@
 
 「1」を右クリックしたままにするとアームが右へ動きます。手を離して止めたら、「2」で奥へ。床の黒い印を景品に合わせて離すと、アームが下ります。
 
-![クレーンゲーム](docs/images/crane.gif)
+![クレーンゲーム](docs/images/crane-ja.gif)
 
 </details>
 
@@ -76,7 +76,7 @@
 
 台をクリックしてハンドルを回します。出てきたカプセルの色で、もらえるチケットの枚数が決まります。
 
-![ガチャガチャ](docs/images/gacha.gif)
+![ガチャガチャ](docs/images/gacha-ja.gif)
 
 </details>
 
@@ -85,7 +85,7 @@
 
 メダルを落としたい場所を見てクリック。奥の動くポケットに入るとスロットが回ります。終わるときは、しゃがんで右クリックして当たったメダルをチケットに換えます。
 
-![メダル落とし](docs/images/pusher.gif)
+![メダル落とし](docs/images/pusher-ja.gif)
 
 </details>
 
@@ -94,7 +94,7 @@
 
 光が下の段に重なったところでクリックします。はみ出した分が落ち、重なった部分だけが次の段に残ります。
 
-![積み上げタワー](docs/images/stacker.gif)
+![積み上げタワー](docs/images/stacker-ja.gif)
 
 </details>
 
@@ -103,7 +103,7 @@
 
 メーターが上まで来た瞬間にパッドを左クリックします。初期設定では 3 発の合計が得点です。
 
-![パンチングマシン](docs/images/punch.gif)
+![パンチングマシン](docs/images/punch-ja.gif)
 
 </details>
 
@@ -112,7 +112,7 @@
 
 走る光が緑の位置に来たらクリックします。ぴったり止めると、タワーの上のベルが鳴ります。
 
-![ハンマー台](docs/images/hammer.gif)
+![ハンマー台](docs/images/hammer-ja.gif)
 
 </details>
 
@@ -127,7 +127,7 @@
 
 W・A・S・D でヘビの向きを変えてエサを食べます。壁や自分の体にぶつかると終了です。
 
-![スネーク](docs/images/snake.gif)
+![スネーク](docs/images/snake-ja.gif)
 
 </details>
 
@@ -136,7 +136,7 @@ W・A・S・D でヘビの向きを変えてエサを食べます。壁や自分
 
 W・A・S・D でタイルを一方向に寄せます。同じ数字を合わせて、2 から 4、4 から 8 と大きくしていきます。
 
-![数字合わせ](docs/images/merge.gif)
+![数字合わせ](docs/images/merge-ja.gif)
 
 </details>
 
@@ -145,7 +145,7 @@ W・A・S・D でタイルを一方向に寄せます。同じ数字を合わせ
 
 スペースで玉を打ち、A・D で板を動かして跳ね返します。上のブロックをすべて壊すとクリアです。
 
-![ブロック崩し](docs/images/bricks.gif)
+![ブロック崩し](docs/images/bricks-ja.gif)
 
 </details>
 
@@ -154,7 +154,7 @@ W・A・S・D でタイルを一方向に寄せます。同じ数字を合わせ
 
 A・D で左右に動かし、W で回転。S で速く落とすか、スペースで一気に落とします。横 1 列がそろうと消えます。
 
-![落ちものパズル](docs/images/blocks.gif)
+![落ちものパズル](docs/images/blocks-ja.gif)
 
 </details>
 
@@ -163,7 +163,7 @@ A・D で左右に動かし、W で回転。S で速く落とすか、スペー�
 
 A・D で左右に動いて落ちてくる岩をよけます。生き残った時間が得点になり、星を拾うと 5 点加わります。
 
-![よけゲー](docs/images/dodge.gif)
+![よけゲー](docs/images/dodge-ja.gif)
 
 </details>
 
@@ -171,7 +171,7 @@ A・D で左右に動いて落ちてくる岩をよけます。生き残った�
 
 初期設定では、チケット 20 枚でクッキー 16 個と交換できます。`/arcade tickets` で残り枚数を確認し、`/arcade prizes` で欲しい景品をクリックします。
 
-![チケットが 100 枚から 80 枚になり、持ち物にクッキーが入る](docs/images/prizes.gif)
+![チケットが 100 枚から 80 枚になり、持ち物にクッキーが入る](docs/images/prizes-ja.gif)
 
 カウンターを置くには `/arcade place counter` を使います。交換をカウンターだけに限る場合は、`config.yml` の `prizes-anywhere` を `false` にしてください。
 

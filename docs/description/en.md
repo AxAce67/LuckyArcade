@@ -4,19 +4,19 @@ Build an arcade with ten machines, from whack-a-mole to air hockey, and a retro 
 
 ### Crane game
 
-![Crane game](../images/crane.gif)
+![Crane game](../images/crane-en.gif)
 
 Hold right-click on 1 to move the claw right. Release it, then hold 2 to move towards the back. Line up the black mark on the floor with a prize and let go to drop the claw.
 
 ### Air hockey
 
-![Air hockey](../images/hockey.gif)
+![Air hockey](../images/hockey-en.gif)
 
 Click one end and wait for a friend to join at the other end. Click again to play the computer straight away. Your mallet follows where you look on the table.
 
 ### Number merge on the retro cabinet
 
-![Number merge](../images/merge.gif)
+![Number merge](../images/merge-en.gif)
 
 Select MERGE with W and S, then press Space. Slide the tiles with W, A, S and D to combine matching numbers. The same cabinet also plays Snake, Bricks, Falling Blocks and Dodge.
 
@@ -28,7 +28,7 @@ Select MERGE with W and S, then press Space. Slide the tiles with W, A, S and D 
 
 ## Trade tickets for prizes
 
-![Exchanging 20 tickets for cookies](../images/prizes.gif)
+![Exchanging 20 tickets for cookies](../images/prizes-en.gif)
 
 By default, 20 tickets buy 16 cookies. Check your balance with `/arcade tickets`, then run `/arcade prizes` and click the prize you want.
 
