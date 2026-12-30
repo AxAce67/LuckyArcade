@@ -216,6 +216,10 @@ See [config.yml](paper/src/main/resources/config.yml) for all defaults. Edit `pl
 - Vault or VaultUnlocked and an economy plugin to charge for games
 - English and Japanese menus and chat. Players need no client mods
 
+For in-game use only. Do not charge real money or convertible currency for plays, or let players cash out tickets, prizes or winnings.
+
+bStats collects the server version, player count and [other usage statistics](https://bstats.org/docs/server-owners). To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the server.
+
 ### Resource pack
 
 The server offers a resource pack on port 8175 by default. Players who accept see custom 3D models. Players who decline can still play on machines made of blocks.

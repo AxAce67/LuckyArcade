@@ -17,6 +17,7 @@ import org.bukkit.event.server.ServiceRegisterEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import sh.aki.luckyarcade.paper.bstats.Metrics;
 
 /**
  * The plugin: loads the settings, the prizes and the players' tickets, takes the money for each go, gives the
@@ -71,6 +72,7 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
             cmd.setExecutor(command);
             cmd.setTabCompleter(command);
         }
+        new Metrics(this, 36371);
         Bukkit.getScheduler().runTaskTimer(this, book::save, 20 * 60, 20 * 60);
     }
 
