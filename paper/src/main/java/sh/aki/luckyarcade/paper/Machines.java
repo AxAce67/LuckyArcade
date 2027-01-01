@@ -116,6 +116,14 @@ final class Machines implements Listener {
     }
 
     private void saveNow() {
+        try {
+            persist();
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not save machines.yml", e);
+        }
+    }
+
+    private void persist() throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         List<Map<String, Object>> list = new ArrayList<>();
         for (Machine t : machines.values()) {
@@ -135,11 +143,7 @@ final class Machines implements Listener {
             list.add(m);
         }
         yaml.set("machines", list);
-        try {
-            DataFile.write(yaml, file);
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Could not save machines.yml", e);
-        }
+        DataFile.write(yaml, file);
     }
 
     /** Puts a machine down, or returns null when it would overlap one already there. */
@@ -148,7 +152,12 @@ final class Machines implements Listener {
         if (t == null) throw new IllegalArgumentException("unknown machine " + game);
         if (overlaps(t, w)) return null;
         machines.put(t.id, t);
-        save();
+        try {
+            persist();
+        } catch (IOException | RuntimeException e) {
+            machines.remove(t.id);
+            throw new java.io.UncheckedIOException(new IOException("Placement was not saved", e));
+        }
         t.spawn(plugin);
         return t;
     }
@@ -167,12 +176,17 @@ final class Machines implements Listener {
 
     boolean remove(Machine t) {
         if (machines.remove(t.id) == null) return false;
+        try {
+            persist();
+        } catch (IOException | RuntimeException e) {
+            machines.put(t.id, t);
+            throw new java.io.UncheckedIOException(new IOException("Removal was not saved", e));
+        }
         t.finish(plugin);
         t.despawn();
         t.removed(plugin);
         World w = Bukkit.getWorld(t.world);
         if (w != null) t.clearBarriers(w);
-        save();
         return true;
     }
 

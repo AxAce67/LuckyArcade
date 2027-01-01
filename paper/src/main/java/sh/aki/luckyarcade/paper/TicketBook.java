@@ -63,7 +63,7 @@ final class TicketBook {
                 a.name = s.getString("name", "?");
                 a.tickets = amount(s, "tickets");
                 a.earned = amount(s, "earned");
-                a.week = s.getString("week", "");
+                a.week = Scores.normalizedWeek(s.getString("week", ""));
                 read(s.getConfigurationSection("best"), a.best);
                 read(s.getConfigurationSection("week-best"), a.weekBest);
                 read(s.getConfigurationSection("plays"), a.plays);

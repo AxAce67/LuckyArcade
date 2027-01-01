@@ -68,4 +68,38 @@ class TicketBookTest {
         assertEquals(3, a.tickets);
         assertEquals(Long.MAX_VALUE, a.earned);
     }
+
+    @Test
+    void invalidPrizeReloadKeepsLastGoodListAndBlocksWrites() throws Exception {
+        Path f = dir.resolve("prizes.yml");
+        Files.writeString(f, "counter: []\ncrane:\n  - tickets: 5\n");
+        Prizes prizes = new Prizes(f.toFile(), Logger.getAnonymousLogger());
+        prizes.load();
+        String bad = "counter: []\ncrane:\n  - tickets: 7\n  - bad\n";
+        Files.writeString(f, bad);
+        assertThrows(java.io.UncheckedIOException.class, prizes::load);
+        assertEquals(5, prizes.crane().getFirst().tickets());
+        assertThrows(java.io.UncheckedIOException.class, () -> prizes.remove(0));
+        assertEquals(bad, Files.readString(f));
+        assertThrows(IllegalArgumentException.class, () -> Prizes.positiveCost(0));
+        assertEquals(1, Prizes.positiveCost(1));
+    }
+
+    @Test
+    void failedPrizeWriteRetainsBothCopies() throws Exception {
+        Path f = dir.resolve("prizes.yml");
+        String original = "counter: []\ncrane:\n  - tickets: 5\n";
+        Files.writeString(f, original);
+        Prizes prizes = new Prizes(f.toFile(), Logger.getAnonymousLogger());
+        prizes.load();
+        Path obstruction = Files.createDirectory(dir.resolve("prizes.yml.tmp"));
+        assertThrows(java.io.UncheckedIOException.class, () -> prizes.remove(0));
+        assertEquals(original, Files.readString(f));
+        assertEquals(1, prizes.crane().size());
+        Files.delete(obstruction);
+        assertTrue(prizes.remove(0));
+        assertEquals(original, Files.readString(dir.resolve("prizes.yml.bak")));
+        prizes.load();
+        assertTrue(prizes.crane().isEmpty());
+    }
 }

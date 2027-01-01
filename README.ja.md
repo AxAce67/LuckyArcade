@@ -193,6 +193,8 @@ A・D で左右に動いて落ちてくる岩をよけます。生き残った�
 | `/arcade tickets <give/take/set> <player> <amount>` | チケットを渡す、取り上げる、枚数を指定する | `luckyarcade.admin` |
 | `/arcade reload` | 設定を再読み込みする | `luckyarcade.admin` |
 
+交換所の景品は1枚以上に設定してください。prizes.yml の読込に失敗すると現在の景品を維持し、修正して再読込するまで編集を止めます。ゲーム内で景品を編集すると、直前のファイルを prizes.yml.bak に残します。
+
 初期設定では全員が `luckyarcade.play` を使えます。`luckyarcade.admin` は OP に付いています。
 
 ## 設定

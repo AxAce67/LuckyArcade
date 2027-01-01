@@ -99,4 +99,9 @@ class CoreTest {
         assertTrue(steps > 50, "demo died after " + steps);
         assertTrue(s.score() > 0);
     }
+
+    @org.junit.jupiter.api.Test
+    void readsLegacyWeekDigits() {
+        org.junit.jupiter.api.Assertions.assertEquals("2026-W53", Scores.normalizedWeek("2026-W٥٣"));
+    }
 }

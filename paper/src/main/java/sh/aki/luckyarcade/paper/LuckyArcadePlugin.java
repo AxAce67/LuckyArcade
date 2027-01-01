@@ -110,10 +110,10 @@ public final class LuckyArcadePlugin extends JavaPlugin implements Listener {
 
     /** Reads config.yml and prizes.yml again. */
     void reload() {
+        prizes.load();
         reloadConfig();
         settings = Settings.read(getConfig(), getLogger()::warning);
         lang.server(settings.language());
-        prizes.load();
         try {
             if (pack.build()) pack.sendAll();
             pack.startServer(settings.pack());

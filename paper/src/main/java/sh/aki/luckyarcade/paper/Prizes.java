@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -42,34 +41,54 @@ final class Prizes {
     }
 
     void load() {
+        Prizes next = new Prizes(file, log);
+        try {
+            next.read();
+        } catch (RuntimeException error) {
+            writable = false;
+            throw new java.io.UncheckedIOException(new IOException("Cannot reload prizes.yml. Existing data kept.", error));
+        }
         counter.clear();
+        counter.addAll(next.counter);
         crane.clear();
-        if (!file.exists()) {
+        crane.addAll(next.crane);
+        writable = true;
+    }
+
+    private boolean writable;
+
+    private void read() {
+        if (java.nio.file.Files.notExists(file.toPath())) {
             examples();
-            save();
+            save(counter, crane);
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = DataFile.read(file, "counter");
+        for (String key : List.of("counter", "crane")) {
+            if (!yaml.isList(key) || yaml.getList(key).size() != yaml.getMapList(key).size())
+                throw new IllegalArgumentException("Invalid prize list: " + key);
+        }
         for (Map<?, ?> m : yaml.getMapList("counter")) {
             try {
                 ItemStack item = (ItemStack) m.get("item");
-                long tickets = ((Number) m.get("tickets")).longValue();
-                if (item == null || item.getType().isAir() || tickets < 0) throw new IllegalArgumentException();
+                long tickets = positiveCost(m.get("tickets"));
+                if (item == null || item.getType().isAir()) throw new IllegalArgumentException();
                 counter.add(new CounterPrize(item, tickets));
             } catch (RuntimeException e) {
-                log.warning("Skipping a bad counter prize in prizes.yml: " + m);
+                throw new IllegalArgumentException("Bad counter prize #" + (counter.size() + 1), e);
             }
         }
         for (Map<?, ?> m : yaml.getMapList("crane")) {
             try {
                 ItemStack item = (ItemStack) m.get("item");
-                long tickets = m.get("tickets") instanceof Number n ? n.longValue() : 0;
-                int weight = m.get("weight") instanceof Number n ? n.intValue() : 1;
-                double heavy = m.get("heavy") instanceof Number n ? Math.max(0.2, Math.min(5, n.doubleValue())) : 1;
+                long tickets = m.containsKey("tickets") ? Long.parseLong(m.get("tickets").toString()) : 0;
+                int weight = m.containsKey("weight") ? Integer.parseInt(m.get("weight").toString()) : 1;
+                double heavy = m.containsKey("heavy") ? Double.parseDouble(m.get("heavy").toString()) : 1;
+                if (!Double.isFinite(heavy) || heavy < 0.2 || heavy > 5 || tickets < 0) throw new IllegalArgumentException();
                 if ((item == null || item.getType().isAir()) && tickets <= 0 || weight <= 0) throw new IllegalArgumentException();
                 crane.add(new CranePrize(item == null || item.getType().isAir() ? null : item, tickets, weight, heavy));
             } catch (RuntimeException e) {
-                log.warning("Skipping a bad crane prize in prizes.yml: " + m);
+                throw new IllegalArgumentException("Bad crane prize #" + (crane.size() + 1), e);
             }
         }
     }
@@ -92,7 +111,13 @@ final class Prizes {
         crane.add(new CranePrize(new ItemStack(Material.GOLDEN_APPLE), 0, 1, 2));
     }
 
-    void save() {
+    static long positiveCost(Object raw) {
+        long cost = Long.parseLong(String.valueOf(raw));
+        if (cost <= 0) throw new IllegalArgumentException("A counter prize must cost at least one ticket");
+        return cost;
+    }
+
+    private void save(List<CounterPrize> counter, List<CranePrize> crane) {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.options().setHeader(List.of(
                 "Lucky Arcade prizes. Add them in game with /arcade prize add <tickets> and /arcade prize crane <weight>,",
@@ -114,9 +139,13 @@ final class Prizes {
         }
         yaml.set("crane", k);
         try {
-            yaml.save(file);
-        } catch (IOException e) {
-            log.log(Level.WARNING, "Could not save prizes.yml", e);
+            if (java.nio.file.Files.exists(file.toPath())) {
+                java.nio.file.Files.copy(file.toPath(), file.toPath().resolveSibling("prizes.yml.bak"),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            DataFile.write(yaml, file);
+        } catch (IOException | RuntimeException e) {
+            throw new java.io.UncheckedIOException(new IOException("Cannot save prizes.yml", e));
         }
     }
 
@@ -128,36 +157,54 @@ final class Prizes {
         return List.copyOf(crane);
     }
 
+    private void commit(List<CounterPrize> next, List<CranePrize> nextCrane) {
+        if (!writable) throw new java.io.UncheckedIOException(new IOException("Repair prizes.yml and reload first"));
+        save(next, nextCrane);
+        if (next != counter) {
+            counter.clear();
+            counter.addAll(next);
+        }
+        if (nextCrane != crane) {
+            crane.clear();
+            crane.addAll(nextCrane);
+        }
+    }
+
     void addCounter(ItemStack item, long tickets) {
-        counter.add(new CounterPrize(item.clone(), tickets));
-        save();
+        var next = new ArrayList<>(counter);
+        next.add(new CounterPrize(item.clone(), positiveCost(tickets)));
+        commit(next, crane);
     }
 
     void addCrane(ItemStack item, int weight) {
-        crane.add(new CranePrize(item.clone(), 0, weight));
-        save();
+        var next = new ArrayList<>(crane);
+        next.add(new CranePrize(item.clone(), 0, weight));
+        commit(counter, next);
     }
 
     /** Removes a prize by its place in {@link #list} order: counter prizes first, then the crane's. */
     boolean remove(int index) {
         if (index < 0) return false;
         if (index < counter.size()) {
-            counter.remove(index);
+            var next = new ArrayList<>(counter);
+            next.remove(index);
+            commit(next, crane);
         } else if (index - counter.size() < crane.size()) {
-            crane.remove(index - counter.size());
+            var next = new ArrayList<>(crane);
+            next.remove(index - counter.size());
+            commit(counter, next);
         } else {
             return false;
         }
-        save();
         return true;
     }
 
     /** A crane prize picked by weight, or null when there are none. */
     CranePrize pickCrane() {
-        int total = 0;
+        long total = 0;
         for (CranePrize p : crane) total += p.weight();
         if (total <= 0) return null;
-        int r = ThreadLocalRandom.current().nextInt(total);
+        long r = ThreadLocalRandom.current().nextLong(total);
         for (CranePrize p : crane) {
             r -= p.weight();
             if (r < 0) return p;

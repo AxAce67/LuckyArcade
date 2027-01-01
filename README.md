@@ -193,6 +193,8 @@ Use `/arcade place counter` to place a counter. Set `prizes-anywhere` to `false`
 | `/arcade tickets <give/take/set> <player> <amount>` | Give, take or set a player’s tickets | `luckyarcade.admin` |
 | `/arcade reload` | Reload the configuration | `luckyarcade.admin` |
 
+Counter prizes cost at least one ticket. Correct invalid entries in prizes.yml before reloading. A failed reload keeps the current prizes and pauses edits until a successful reload. The previous file is saved as prizes.yml.bak when you edit prizes in game.
+
 By default all players have `luckyarcade.play`. Operators also have `luckyarcade.admin`.
 
 ## Configuration
